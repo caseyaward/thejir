@@ -1,0 +1,1685 @@
+{
+ "_note": "Card data from the Thejir Catalog spreadsheet. The catalog wins over the card art. 'art' is the file name in res://assets/cards/ (without .png). 'printed_power' is only set when the number on the art differs from the catalog.",
+ "cards": [
+  {
+   "id": 1,
+   "name": "Flumph",
+   "rarity": "Common",
+   "type": "Aberration",
+   "reinforcement": 3,
+   "power": 0,
+   "effects": [
+    "Protect",
+    "Weaken / 1d6 / Curse"
+   ],
+   "art": "flumph"
+  },
+  {
+   "id": 2,
+   "name": "Intellect Devourer",
+   "rarity": "Common",
+   "type": "Aberration",
+   "reinforcement": 1,
+   "power": 3,
+   "effects": [
+    "Slay / Humanoid",
+    "Empower / Self / 1d6"
+   ],
+   "art": "intellect_devourer"
+  },
+  {
+   "id": 3,
+   "name": "Slaad",
+   "rarity": "Common",
+   "type": "Aberration",
+   "reinforcement": 0,
+   "power": 5,
+   "effects": [
+    "Slay / Inferior",
+    "Conquer / Inferior / Curse"
+   ],
+   "art": "slaad"
+  },
+  {
+   "id": 4,
+   "name": "Aboleth",
+   "rarity": "Uncommon",
+   "type": "Aberration",
+   "reinforcement": 2,
+   "power": 8,
+   "effects": [
+    "Conquer / Inferior",
+    "Weaken / Self / 1d8",
+    "Summon / Inferior"
+   ],
+   "art": "aboleth"
+  },
+  {
+   "id": 5,
+   "name": "Cloaker",
+   "rarity": "Uncommon",
+   "type": "Aberration",
+   "reinforcement": 2,
+   "power": 5,
+   "effects": [
+    "Weaken / Self / 1d4",
+    "Weaken / Ally / 1d4",
+    "Support / 1d4"
+   ],
+   "art": "cloaker"
+  },
+  {
+   "id": 6,
+   "name": "Spectator",
+   "rarity": "Uncommon",
+   "type": "Aberration",
+   "reinforcement": 1,
+   "power": 4,
+   "effects": [
+    "Weaken / Across / 1d4",
+    "Empower / Inferior / Ally / 1d4"
+   ],
+   "art": "spectator"
+  },
+  {
+   "id": 7,
+   "name": "Mind Flayer",
+   "rarity": "Rare",
+   "type": "Aberration",
+   "reinforcement": 3,
+   "power": 7,
+   "effects": [
+    "Empower / Self / x Ally",
+    "Slay / Ally / Humanoid / Restriction",
+    "Conquer / Inferior / 2"
+   ],
+   "art": "mind_flayer"
+  },
+  {
+   "id": 8,
+   "name": "Beholder",
+   "rarity": "Very Rare",
+   "type": "Aberration",
+   "reinforcement": 4,
+   "power": 10,
+   "effects": [
+    "Slay / Boss",
+    "Conquer / 3 / Inferior / Ally / Restriction",
+    "Conquer / 1d4 / Inferior"
+   ],
+   "art": "beholder"
+  },
+  {
+   "id": 9,
+   "name": "Cat",
+   "rarity": "Common",
+   "type": "Beast",
+   "reinforcement": 1,
+   "power": 1,
+   "effects": [
+    "Weaken / Across / 1d6 /",
+    "Revive / Self / Curse"
+   ],
+   "art": "cat"
+  },
+  {
+   "id": 10,
+   "name": "Hunter Shark",
+   "rarity": "Common",
+   "type": "Beast",
+   "reinforcement": 1,
+   "power": 5,
+   "effects": [
+    "Slay / Inferior",
+    "Empower / 1d4"
+   ],
+   "art": "hunter_shark"
+  },
+  {
+   "id": 11,
+   "name": "Swarm of Bats",
+   "rarity": "Common",
+   "type": "Beast",
+   "reinforcement": 2,
+   "power": 2,
+   "effects": [
+    "Empower / 2",
+    "Summon / 1 / Inferior"
+   ],
+   "art": "swarm_of_bats"
+  },
+  {
+   "id": 12,
+   "name": "Swarm of Insects",
+   "rarity": "Common",
+   "type": "Beast",
+   "reinforcement": 2,
+   "power": 1,
+   "effects": [
+    "Empower / 1",
+    "Summon / 2 / Inferior / Beast"
+   ],
+   "art": "swarm_of_insects"
+  },
+  {
+   "id": 13,
+   "name": "Warhorse",
+   "rarity": "Common",
+   "type": "Beast",
+   "reinforcement": 1,
+   "power": 2,
+   "effects": [
+    "Support / Humanoid / 3",
+    "Advance / 2"
+   ],
+   "art": "warhorse"
+  },
+  {
+   "id": 14,
+   "name": "Dire Wolf",
+   "rarity": "Uncommon",
+   "type": "Beast",
+   "reinforcement": 0,
+   "power": 7,
+   "effects": [
+    "Support / Beast / 3"
+   ],
+   "art": "dire_wolf"
+  },
+  {
+   "id": 15,
+   "name": "Giant Spider",
+   "rarity": "Uncommon",
+   "type": "Beast",
+   "reinforcement": 0,
+   "power": 4,
+   "effects": [
+    "Summon / 1d8 / Inferior / Beast / Curse"
+   ],
+   "art": "giant_spider"
+  },
+  {
+   "id": 16,
+   "name": "Lion",
+   "rarity": "Uncommon",
+   "type": "Beast",
+   "reinforcement": 2,
+   "power": 6,
+   "effects": [
+    "Protect"
+   ],
+   "art": "lion"
+  },
+  {
+   "id": 17,
+   "name": "Triceratops",
+   "rarity": "Rare",
+   "type": "Beast",
+   "reinforcement": 0,
+   "power": 10,
+   "effects": [],
+   "art": "triceratops"
+  },
+  {
+   "id": 18,
+   "name": "Tyrannosaurus",
+   "rarity": "Very Rare",
+   "type": "Beast",
+   "reinforcement": 0,
+   "power": 14,
+   "effects": [
+    "Slay / 3 / Ally / Restriction"
+   ],
+   "art": "tyrannosaurus"
+  },
+  {
+   "id": 19,
+   "name": "Couatl",
+   "rarity": "Uncommon",
+   "type": "Celestial",
+   "reinforcement": 3,
+   "power": 4,
+   "effects": [
+    "Summon / Inferior / Humanoid / Curse"
+   ],
+   "art": "couatl"
+  },
+  {
+   "id": 20,
+   "name": "Pegasus",
+   "rarity": "Uncommon",
+   "type": "Celestial",
+   "reinforcement": 3,
+   "power": 2,
+   "effects": [
+    "Advance",
+    "Support / Inferior / 3"
+   ],
+   "art": "pegasus"
+  },
+  {
+   "id": 21,
+   "name": "Unicorn",
+   "rarity": "Rare",
+   "type": "Celestial",
+   "reinforcement": 4,
+   "power": 1,
+   "effects": [
+    "Restore",
+    "Revive / Inferior"
+   ],
+   "art": "unicorn"
+  },
+  {
+   "id": 22,
+   "name": "Ki-Rin",
+   "rarity": "Very Rare",
+   "type": "Celestial",
+   "reinforcement": 4,
+   "power": 5,
+   "effects": [
+    "Restore",
+    "Revive",
+    "Empower / Across / 10 / Restriction"
+   ],
+   "art": "ki_rin"
+  },
+  {
+   "id": 23,
+   "name": "Planetar",
+   "rarity": "Very Rare",
+   "type": "Celestial",
+   "reinforcement": 2,
+   "power": 8,
+   "effects": [
+    "Restore",
+    "Protect",
+    "Restore / Across / Restriction"
+   ],
+   "art": "planetar"
+  },
+  {
+   "id": 24,
+   "name": "Solar",
+   "rarity": "Very Rare",
+   "type": "Celestial",
+   "reinforcement": 2,
+   "power": 10,
+   "effects": [
+    "Revive / Across / Restriction",
+    "Slay / Inferior"
+   ],
+   "art": "solar"
+  },
+  {
+   "id": 25,
+   "name": "Hesedial",
+   "rarity": "Legendary",
+   "type": "Celestial",
+   "reinforcement": 2,
+   "power": 13,
+   "effects": [
+    "Weaken / Self / 1d12",
+    "Revive / Inferior",
+    "Support / Inferior / 5 / Boss"
+   ],
+   "art": "hesedial"
+  },
+  {
+   "id": 26,
+   "name": "Animated Armor",
+   "rarity": "Common",
+   "type": "Construct",
+   "reinforcement": 1,
+   "power": 5,
+   "effects": [
+    "Protect"
+   ],
+   "art": "animated_armor"
+  },
+  {
+   "id": 27,
+   "name": "Duodrone",
+   "rarity": "Common",
+   "type": "Construct",
+   "reinforcement": 0,
+   "power": 2,
+   "effects": [
+    "Weaken / Self / 2",
+    "Empower / Self / 3 / Curse",
+    "Summon / Inferior / Construct / Curse"
+   ],
+   "art": "duodrone"
+  },
+  {
+   "id": 28,
+   "name": "Flying Sword",
+   "rarity": "Common",
+   "type": "Construct",
+   "reinforcement": 0,
+   "power": 3,
+   "effects": [
+    "Advance / 3",
+    "Empower / Ally / 3"
+   ],
+   "art": "flying_sword",
+   "printed_power": 3
+  },
+  {
+   "id": 29,
+   "name": "Monodrone",
+   "rarity": "Common",
+   "type": "Construct",
+   "reinforcement": 0,
+   "power": 1,
+   "effects": [
+    "Advance / 1d4",
+    "Empower / Self / 2 / Curse",
+    "Summon / Inferior / Construct / Curse"
+   ],
+   "art": "monodrone"
+  },
+  {
+   "id": 30,
+   "name": "Iron Golem",
+   "rarity": "Uncommon",
+   "type": "Construct",
+   "reinforcement": 3,
+   "power": 1,
+   "effects": [
+    "Empower / Self / 1d4 / x Construct",
+    "Slay / Ally / Construct / x (Construct)"
+   ],
+   "art": "iron_golem"
+  },
+  {
+   "id": 31,
+   "name": "Quadrone",
+   "rarity": "Uncommon",
+   "type": "Construct",
+   "reinforcement": 0,
+   "power": 8,
+   "effects": [
+    "Weaken / Self / 8",
+    "Empower / Self / 9 / Curse",
+    "Summon / Inferior / Construct / Curse"
+   ],
+   "art": "quadrone"
+  },
+  {
+   "id": 32,
+   "name": "Tridrone",
+   "rarity": "Uncommon",
+   "type": "Construct",
+   "reinforcement": 0,
+   "power": 4,
+   "effects": [
+    "Weaken / Self / 4",
+    "Empower / Self / 5 / Curse",
+    "Summon / Inferior / Construct / Curse"
+   ],
+   "art": "tridrone"
+  },
+  {
+   "id": 33,
+   "name": "Pentadrone",
+   "rarity": "Rare",
+   "type": "Construct",
+   "reinforcement": 0,
+   "power": 16,
+   "effects": [
+    "Weaken / Self / 16",
+    "Summon / 5 / Inferior / Construct / Curse"
+   ],
+   "art": "pentadrone"
+  },
+  {
+   "id": 34,
+   "name": "Shield Guardian",
+   "rarity": "Rare",
+   "type": "Construct",
+   "reinforcement": 4,
+   "power": 0,
+   "effects": [
+    "Protect",
+    "Empower / Ally / 5 / Curse"
+   ],
+   "art": "shield_guardian"
+  },
+  {
+   "id": 35,
+   "name": "Kobold",
+   "rarity": "Common",
+   "type": "Dragon",
+   "reinforcement": 2,
+   "power": 1,
+   "effects": [
+    "Support / 2 / Dragon",
+    "Protect / Dragon"
+   ],
+   "art": "kobold"
+  },
+  {
+   "id": 36,
+   "name": "Winged Kobold",
+   "rarity": "Common",
+   "type": "Dragon",
+   "reinforcement": 1,
+   "power": 2,
+   "effects": [
+    "Summon / Inferior",
+    "Empower / Dragon / 1d4"
+   ],
+   "art": "winged_kobold"
+  },
+  {
+   "id": 37,
+   "name": "Wyrmling",
+   "rarity": "Uncommon",
+   "type": "Dragon",
+   "reinforcement": 0,
+   "power": 6,
+   "effects": [
+    "Empower / x Dragon"
+   ],
+   "art": "wyrmling"
+  },
+  {
+   "id": 38,
+   "name": "Wyvern",
+   "rarity": "Uncommon",
+   "type": "Dragon",
+   "reinforcement": 1,
+   "power": 5,
+   "effects": [
+    "Weaken / Across / x Dragon",
+    "Slay / Inferior"
+   ],
+   "art": "wyvern"
+  },
+  {
+   "id": 39,
+   "name": "Young Dragon",
+   "rarity": "Uncommon",
+   "type": "Dragon",
+   "reinforcement": 0,
+   "power": 9,
+   "effects": [
+    "Empower / Self / x Dragon",
+    "Conquer / Ally / Restriction"
+   ],
+   "art": "young_dragon"
+  },
+  {
+   "id": 40,
+   "name": "Adult Dragon",
+   "rarity": "Rare",
+   "type": "Dragon",
+   "reinforcement": 1,
+   "power": 12,
+   "effects": [
+    "Empower / Self / x Dragon",
+    "Slay / Inferior",
+    "Conquer / Ally / 3 / Restriction"
+   ],
+   "art": "adult_dragon"
+  },
+  {
+   "id": 41,
+   "name": "Dragon Turtle",
+   "rarity": "Very Rare",
+   "type": "Dragon",
+   "reinforcement": 0,
+   "power": 12,
+   "effects": [
+    "Weaken / Self / x Ally"
+   ],
+   "art": "dragon_turtle"
+  },
+  {
+   "id": 42,
+   "name": "Ancient Dragon",
+   "rarity": "Very Rare",
+   "type": "Dragon",
+   "reinforcement": 2,
+   "power": 15,
+   "effects": [
+    "Empower / Self / x Dragon",
+    "Slay / Inferior / x Dragon / Boss",
+    "Conquer / Ally / 4 / Restriction"
+   ],
+   "art": "ancient_dragon"
+  },
+  {
+   "id": 43,
+   "name": "Tiamat",
+   "rarity": "Legendary",
+   "type": "Dragon",
+   "reinforcement": 0,
+   "power": 30,
+   "effects": [
+    "Conquer / 5 / Ally / Dragon / Restriction",
+    "Conquer / 3 / Ally / Restriction",
+    "Slay / 5"
+   ],
+   "art": "tiamat"
+  },
+  {
+   "id": 44,
+   "name": "Firenewt",
+   "rarity": "Common",
+   "type": "Elemental",
+   "reinforcement": 1,
+   "power": 6,
+   "effects": [
+    "Empower / Ally / 1d6 / Curse"
+   ],
+   "art": "firenewt"
+  },
+  {
+   "id": 45,
+   "name": "Gargoyle",
+   "rarity": "Common",
+   "type": "Elemental",
+   "reinforcement": 0,
+   "power": 9,
+   "effects": [
+    "Empower / Self / 1d6",
+    "Conquer / Self"
+   ],
+   "art": "gargoyle"
+  },
+  {
+   "id": 46,
+   "name": "Mephit",
+   "rarity": "Common",
+   "type": "Elemental",
+   "reinforcement": 1,
+   "power": 2,
+   "effects": [
+    "Empower / Self / 1d6 / Curse",
+    "Slay / Inferior / Curse"
+   ],
+   "art": "mephit"
+  },
+  {
+   "id": 47,
+   "name": "Air Elemental",
+   "rarity": "Uncommon",
+   "type": "Elemental",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Empower / Self / 4d4",
+    "Advance / 1d4"
+   ],
+   "art": "air_elemental"
+  },
+  {
+   "id": 48,
+   "name": "Earth Elemental",
+   "rarity": "Uncommon",
+   "type": "Elemental",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Empower / Self / 3d6",
+    "Protect"
+   ],
+   "art": "earth_elemental"
+  },
+  {
+   "id": 49,
+   "name": "Fire Elemental",
+   "rarity": "Uncommon",
+   "type": "Elemental",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Empower / Self / 2d8",
+    "Slay / Inferior"
+   ],
+   "art": "fire_elemental"
+  },
+  {
+   "id": 50,
+   "name": "Water Elemental",
+   "rarity": "Uncommon",
+   "type": "Elemental",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Empower / Self / 2d8",
+    "Conquer / Inferior"
+   ],
+   "art": "water_elemental"
+  },
+  {
+   "id": 51,
+   "name": "Djinni",
+   "rarity": "Rare",
+   "type": "Elemental",
+   "reinforcement": 3,
+   "power": 3,
+   "effects": [
+    "Restore / 3 / Ally",
+    "Weaken / Ally / 1d6",
+    "Empower / Across / 1d6 / Restriction"
+   ],
+   "art": "djinni"
+  },
+  {
+   "id": 52,
+   "name": "Boggle",
+   "rarity": "Common",
+   "type": "Fey",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Weaken / Ally / 1d6 / Curse"
+   ],
+   "art": "boggle"
+  },
+  {
+   "id": 53,
+   "name": "Pixie",
+   "rarity": "Common",
+   "type": "Fey",
+   "reinforcement": 3,
+   "power": 1,
+   "effects": [
+    "Summon / Inferior / Across"
+   ],
+   "art": "pixie"
+  },
+  {
+   "id": 54,
+   "name": "Sprite",
+   "rarity": "Common",
+   "type": "Fey",
+   "reinforcement": 2,
+   "power": 2,
+   "effects": [
+    "Weaken / 1d6",
+    "Support / Fey / 2"
+   ],
+   "art": "sprite"
+  },
+  {
+   "id": 55,
+   "name": "Blink Dog",
+   "rarity": "Uncommon",
+   "type": "Fey",
+   "reinforcement": 2,
+   "power": 3,
+   "effects": [
+    "Advance / 2",
+    "Conquer / Self / Curse"
+   ],
+   "art": "blink_dog"
+  },
+  {
+   "id": 56,
+   "name": "Darkling",
+   "rarity": "Uncommon",
+   "type": "Fey",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Slay / Inferior / Ally / Curse"
+   ],
+   "art": "darkling"
+  },
+  {
+   "id": 57,
+   "name": "Dryad",
+   "rarity": "Uncommon",
+   "type": "Fey",
+   "reinforcement": 1,
+   "power": 3,
+   "effects": [
+    "Protect",
+    "Weaken / Across / 2d6 / Curse"
+   ],
+   "art": "dryad"
+  },
+  {
+   "id": 58,
+   "name": "Satyr",
+   "rarity": "Uncommon",
+   "type": "Fey",
+   "reinforcement": 3,
+   "power": 5,
+   "effects": [],
+   "art": "satyr"
+  },
+  {
+   "id": 59,
+   "name": "Eladrin",
+   "rarity": "Rare",
+   "type": "Fey",
+   "reinforcement": 3,
+   "power": 0,
+   "effects": [
+    "Empower / Self / x Fey",
+    "Revive / Inferior / Fey / x Fey"
+   ],
+   "art": "eladrin"
+  },
+  {
+   "id": 60,
+   "name": "Titania",
+   "rarity": "Legendary",
+   "type": "Fey",
+   "reinforcement": 3,
+   "power": 8,
+   "effects": [
+    "Support / Fey / 3 / Boss",
+    "Conquer / Inferior / x Inferior / Boss",
+    "Weaken / Self / 3d6"
+   ],
+   "art": "titania"
+  },
+  {
+   "id": 61,
+   "name": "Imp",
+   "rarity": "Common",
+   "type": "Fiend",
+   "reinforcement": 1,
+   "power": 3,
+   "effects": [
+    "Summon / Inferior / Fiend",
+    "Slay / Inferior / Ally"
+   ],
+   "art": "imp"
+  },
+  {
+   "id": 62,
+   "name": "Lemure",
+   "rarity": "Common",
+   "type": "Fiend",
+   "reinforcement": 1,
+   "power": 0,
+   "effects": [
+    "Empower / Fiend / 2d6 / Curse"
+   ],
+   "art": "lemure"
+  },
+  {
+   "id": 63,
+   "name": "Nightmare",
+   "rarity": "Uncommon",
+   "type": "Fiend",
+   "reinforcement": 0,
+   "power": 4,
+   "effects": [
+    "Summon / Inferior / x2"
+   ],
+   "art": "nightmare"
+  },
+  {
+   "id": 64,
+   "name": "Succubus",
+   "rarity": "Uncommon",
+   "type": "Fiend",
+   "reinforcement": 2,
+   "power": 5,
+   "effects": [
+    "Slay / Inferior / Humanoid",
+    "Summon / Inferior /",
+    "Weaken / Inferior / Ally / 1d6"
+   ],
+   "art": "succubus"
+  },
+  {
+   "id": 65,
+   "name": "Horned Devil",
+   "rarity": "Rare",
+   "type": "Fiend",
+   "reinforcement": 0,
+   "power": 7,
+   "effects": [
+    "Slay / Ally /",
+    "Empower / Self / 1d6 /"
+   ],
+   "art": "horned_devil"
+  },
+  {
+   "id": 66,
+   "name": "Raksasha",
+   "rarity": "Rare",
+   "type": "Fiend",
+   "reinforcement": 1,
+   "power": 6,
+   "effects": [
+    "Conquer",
+    "Restore / Across / Restriction"
+   ],
+   "art": "raksasha"
+  },
+  {
+   "id": 67,
+   "name": "Balor",
+   "rarity": "Very Rare",
+   "type": "Fiend",
+   "reinforcement": 0,
+   "power": 14,
+   "effects": [
+    "Slay / Inferior / x Ally / Boss",
+    "Slay / Ally / x Ally"
+   ],
+   "art": "balor"
+  },
+  {
+   "id": 68,
+   "name": "Orcus",
+   "rarity": "Legendary",
+   "type": "Fiend",
+   "reinforcement": 0,
+   "power": 16,
+   "effects": [
+    "Revive / 4 / Boss",
+    "Empower / Self / x Ally",
+    "Slay / Ally / x Ally"
+   ],
+   "art": "orcus"
+  },
+  {
+   "id": 69,
+   "name": "Hill Giant",
+   "rarity": "Common",
+   "type": "Giant",
+   "reinforcement": 1,
+   "power": 9,
+   "effects": [],
+   "art": "hill_giant"
+  },
+  {
+   "id": 70,
+   "name": "Ogre",
+   "rarity": "Common",
+   "type": "Giant",
+   "reinforcement": 0,
+   "power": 6,
+   "effects": [
+    "Empower / Self / 1d6"
+   ],
+   "art": "ogre"
+  },
+  {
+   "id": 71,
+   "name": "Frost Giant",
+   "rarity": "Uncommon",
+   "type": "Giant",
+   "reinforcement": 2,
+   "power": 8,
+   "effects": [],
+   "art": "frost_giant"
+  },
+  {
+   "id": 72,
+   "name": "Stone Giant",
+   "rarity": "Uncommon",
+   "type": "Giant",
+   "reinforcement": 0,
+   "power": 11,
+   "effects": [],
+   "art": "stone_giant"
+  },
+  {
+   "id": 73,
+   "name": "Cloud Giant",
+   "rarity": "Rare",
+   "type": "Giant",
+   "reinforcement": 3,
+   "power": 7,
+   "effects": [],
+   "art": "cloud_giant"
+  },
+  {
+   "id": 74,
+   "name": "Fire Giant",
+   "rarity": "Rare",
+   "type": "Giant",
+   "reinforcement": 0,
+   "power": 13,
+   "effects": [
+    "Empower / Self / 1d4 / Boss / Restriction"
+   ],
+   "art": "fire_giant"
+  },
+  {
+   "id": 75,
+   "name": "Storm Giant",
+   "rarity": "Very Rare",
+   "type": "Giant",
+   "reinforcement": 0,
+   "power": 15,
+   "effects": [
+    "Protect / Boss / Restriction"
+   ],
+   "art": "storm_giant"
+  },
+  {
+   "id": 76,
+   "name": "Demon Cultist",
+   "rarity": "Common",
+   "type": "Humanoid",
+   "reinforcement": 2,
+   "power": 2,
+   "effects": [
+    "Slay / Ally /",
+    "Empower / Fiend / 1d6"
+   ],
+   "art": "demon_cultist"
+  },
+  {
+   "id": 77,
+   "name": "Dragon Cultist",
+   "rarity": "Common",
+   "type": "Humanoid",
+   "reinforcement": 3,
+   "power": 1,
+   "effects": [
+    "Restore / x Dragon"
+   ],
+   "art": "dragon_cultist"
+  },
+  {
+   "id": 78,
+   "name": "Barbarian",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 0,
+   "power": 6,
+   "effects": [
+    "Empower / Self/ 1d6",
+    "Slay / Inferior /",
+    "Weaken / Self / 1d6"
+   ],
+   "art": "barbarian"
+  },
+  {
+   "id": 79,
+   "name": "Bard",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 4,
+   "power": 0,
+   "effects": [
+    "Support / Humanoid / 1d4",
+    "Conquer / Self"
+   ],
+   "art": "bard"
+  },
+  {
+   "id": 80,
+   "name": "Cleric",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 2,
+   "power": 1,
+   "effects": [
+    "Restore",
+    "Empower / Self / x Celestial",
+    "Revive / Inferior"
+   ],
+   "art": "cleric"
+  },
+  {
+   "id": 81,
+   "name": "Conjurer",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 3,
+   "power": 1,
+   "effects": [
+    "Summon / Inferior /",
+    "Support / Inferior / 5"
+   ],
+   "art": "conjurer"
+  },
+  {
+   "id": 82,
+   "name": "Druid",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 0,
+   "power": 3,
+   "effects": [
+    "Slay / Self",
+    "Summon / Beast / Curse",
+    "Empower / Beast / 1d4 / Curse"
+   ],
+   "art": "druid"
+  },
+  {
+   "id": 83,
+   "name": "Fighter",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 1,
+   "power": 5,
+   "effects": [
+    "Weaken / Across / 1d6",
+    "Conquer / Inferior",
+    "Empower / Across / 1d6"
+   ],
+   "art": "fighter"
+  },
+  {
+   "id": 84,
+   "name": "Monk",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 2,
+   "power": 4,
+   "effects": [
+    "Advance / 1d6"
+   ],
+   "art": "monk"
+  },
+  {
+   "id": 85,
+   "name": "Paladin",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 2,
+   "power": 4,
+   "effects": [
+    "Protect",
+    "Weaken / Undead / 1d8",
+    "Waken / Fiend / 1d8"
+   ],
+   "art": "paladin"
+  },
+  {
+   "id": 86,
+   "name": "Ranger",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 2,
+   "power": 4,
+   "effects": [
+    "Empower / Self / 1d6",
+    "Summon / Inferior / Beast",
+    "Weaken / Self / 1d6"
+   ],
+   "art": "ranger"
+  },
+  {
+   "id": 87,
+   "name": "Rogue",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 0,
+   "power": 2,
+   "effects": [
+    "Slay / Across",
+    "Conquer / Self"
+   ],
+   "art": "rogue"
+  },
+  {
+   "id": 88,
+   "name": "Sorcerer",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 0,
+   "power": 1,
+   "effects": [
+    "Empower / Self / 1d10",
+    "Empower / Ally / 1d10",
+    "Empower / Across / 1d10 / Restriction"
+   ],
+   "art": "sorcerer"
+  },
+  {
+   "id": 89,
+   "name": "Warlock",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 0,
+   "power": 1,
+   "effects": [
+    "Slay / Ally / Humanoid / Restriction",
+    "Empower / Self / 2d10"
+   ],
+   "art": "warlock"
+  },
+  {
+   "id": 90,
+   "name": "Wizard",
+   "rarity": "Uncommon",
+   "type": "Humanoid",
+   "reinforcement": 2,
+   "power": 1,
+   "effects": [
+    "Weaken / x Humanoid",
+    "Advance / x Humanoid"
+   ],
+   "art": "wizard"
+  },
+  {
+   "id": 91,
+   "name": "Bugbear",
+   "rarity": "Common",
+   "type": "Humanoid (Goblinoid)",
+   "reinforcement": 0,
+   "power": 4,
+   "effects": [
+    "Empower / Self / x Inferior",
+    "Slay / Inferior"
+   ],
+   "art": "bugbear"
+  },
+  {
+   "id": 92,
+   "name": "Goblin",
+   "rarity": "Common",
+   "type": "Humanoid (Goblinoid)",
+   "reinforcement": 1,
+   "power": 2,
+   "effects": [
+    "Advance / 3"
+   ],
+   "art": "goblin"
+  },
+  {
+   "id": 93,
+   "name": "Goblin Boss",
+   "rarity": "Uncommon",
+   "type": "Humanoid (Goblinoid)",
+   "reinforcement": 1,
+   "power": 3,
+   "effects": [
+    "Summon / Inferior / Goblinoid / 3"
+   ],
+   "art": "goblin_boss"
+  },
+  {
+   "id": 94,
+   "name": "Hobgoblin",
+   "rarity": "Uncommon",
+   "type": "Humanoid (Goblinoid)",
+   "reinforcement": 1,
+   "power": 3,
+   "effects": [
+    "Empower / Self / x Goblinoid"
+   ],
+   "art": "hobgoblin"
+  },
+  {
+   "id": 95,
+   "name": "Nilbog",
+   "rarity": "Uncommon",
+   "type": "Humanoid (Goblinoid)",
+   "reinforcement": 3,
+   "power": 1,
+   "effects": [
+    "Advance / 1d4",
+    "Summon / Goblinoid"
+   ],
+   "art": "nilbog"
+  },
+  {
+   "id": 96,
+   "name": "Bugbear Chief",
+   "rarity": "Rare",
+   "type": "Humanoid (Goblinoid)",
+   "reinforcement": 0,
+   "power": 3,
+   "effects": [
+    "Summon / 1d4 / Inferior / Goblinoid",
+    "Empower / Self / x Inferior",
+    "Summon / Inferior"
+   ],
+   "art": "bugbear_chief"
+  },
+  {
+   "id": 97,
+   "name": "Centaur",
+   "rarity": "Common",
+   "type": "Monstrosity",
+   "reinforcement": 2,
+   "power": 4,
+   "effects": [
+    "Advance / 1",
+    "Summon / Inferior"
+   ],
+   "art": "centaur"
+  },
+  {
+   "id": 98,
+   "name": "Harpy",
+   "rarity": "Common",
+   "type": "Monstrosity",
+   "reinforcement": 1,
+   "power": 3,
+   "effects": [
+    "Weaken / 1d4",
+    "Slay / Inferior"
+   ],
+   "art": "harpy"
+  },
+  {
+   "id": 99,
+   "name": "Worg",
+   "rarity": "Common",
+   "type": "Monstrosity",
+   "reinforcement": 2,
+   "power": 4,
+   "effects": [
+    "Support / Goblinoid / 2"
+   ],
+   "art": "worg"
+  },
+  {
+   "id": 100,
+   "name": "Mimic",
+   "rarity": "Uncommon",
+   "type": "Monstrosity",
+   "reinforcement": 0,
+   "power": 5,
+   "effects": [
+    "Slay / Across / Curse"
+   ],
+   "art": "mimic"
+  },
+  {
+   "id": 101,
+   "name": "Owlbear",
+   "rarity": "Uncommon",
+   "type": "Monstrosity",
+   "reinforcement": 1,
+   "power": 7,
+   "effects": [
+    "Slay / Inferior"
+   ],
+   "art": "owlbear"
+  },
+  {
+   "id": 102,
+   "name": "Hydra",
+   "rarity": "Rare",
+   "type": "Monstrosity",
+   "reinforcement": 1,
+   "power": 3,
+   "effects": [
+    "Empower / Self / x Monstrosity /",
+    "Slay / Inferior",
+    "Revive / 2 / Monstrosity / Curse"
+   ],
+   "art": "hydra"
+  },
+  {
+   "id": 103,
+   "name": "Medusa",
+   "rarity": "Rare",
+   "type": "Monstrosity",
+   "reinforcement": 3,
+   "power": 8,
+   "effects": [
+    "Conquer / Inferior",
+    "Summon / 2 Inferior /",
+    "Conquer / Ally / 2 / Restriction"
+   ],
+   "art": "medusa"
+  },
+  {
+   "id": 104,
+   "name": "Purple Worm",
+   "rarity": "Rare",
+   "type": "Monstrosity",
+   "reinforcement": 0,
+   "power": 13,
+   "effects": [
+    "Slay / Inferior / Across",
+    "Revive / Aross / Curse"
+   ],
+   "art": "purple_worm"
+  },
+  {
+   "id": 105,
+   "name": "Kraken",
+   "rarity": "Very Rare",
+   "type": "Monstrosity",
+   "reinforcement": 2,
+   "power": 8,
+   "effects": [
+    "Slay / 1d4 / Ally / Inferior",
+    "Slay / 1d4 / Inferior"
+   ],
+   "art": "kraken"
+  },
+  {
+   "id": 106,
+   "name": "Tarrasque",
+   "rarity": "Legendary",
+   "type": "Monstrosity",
+   "reinforcement": 0,
+   "power": 40,
+   "effects": [
+    "Conquer / 8 / Ally / Restriction"
+   ],
+   "art": "tarrasque"
+  },
+  {
+   "id": 107,
+   "name": "Minotaur",
+   "rarity": "Common",
+   "type": "Monstrosity",
+   "reinforcement": 0,
+   "power": 10,
+   "effects": [
+    "Slay / Inferior",
+    "Conquer / Self"
+   ],
+   "art": "minotaur",
+   "printed_power": 10
+  },
+  {
+   "id": 108,
+   "name": "Black Pudding",
+   "rarity": "Common",
+   "type": "Ooze",
+   "reinforcement": 0,
+   "power": 2,
+   "effects": [
+    "Weaken / 2d6 /"
+   ],
+   "art": "black_pudding"
+  },
+  {
+   "id": 109,
+   "name": "Gelatinous Cube",
+   "rarity": "Common",
+   "type": "Ooze",
+   "reinforcement": 0,
+   "power": 3,
+   "effects": [
+    "Weaken / 1d6 / Across",
+    "Empower / Self / 1d6"
+   ],
+   "art": "gelatinous_ooze"
+  },
+  {
+   "id": 110,
+   "name": "Gray Ooze",
+   "rarity": "Common",
+   "type": "Ooze",
+   "reinforcement": 0,
+   "power": 3,
+   "effects": [
+    "Weaken / 3 / Across",
+    "Weaken / 3 / Across / Curse"
+   ],
+   "art": "gray_ooze"
+  },
+  {
+   "id": 111,
+   "name": "Oblex Spawn",
+   "rarity": "Uncommon",
+   "type": "Ooze",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Empower / Self / 1",
+    "Summon / 3 / Inferior / Ooze",
+    "Slay / 3 / Ooze"
+   ],
+   "art": "oblex_spawn"
+  },
+  {
+   "id": 112,
+   "name": "Ochre Jelly",
+   "rarity": "Uncommon",
+   "type": "Ooze",
+   "reinforcement": 0,
+   "power": 6,
+   "effects": [
+    "Summon 2 / Inferior / Ooze / Curse",
+    "Empower / 2 / Inferior / Ooze / 3 / Curse"
+   ],
+   "art": "ochre_jelly"
+  },
+  {
+   "id": 113,
+   "name": "Slithering Tracker",
+   "rarity": "Uncommon",
+   "type": "Ooze",
+   "reinforcement": 0,
+   "power": 2,
+   "effects": [
+    "Weaken / 1d8 / Across / Curse",
+    "Conquer / Inferior / Across / Curse"
+   ],
+   "art": "slithering_tracker"
+  },
+  {
+   "id": 114,
+   "name": "Elder Oblex",
+   "rarity": "Very Rare",
+   "type": "Ooze",
+   "reinforcement": 3,
+   "power": 1,
+   "effects": [
+    "Revive / 3 / Ooze",
+    "Empower / Self / x Ooze",
+    "Support / Ooze / 1d6 / Boss"
+   ],
+   "art": "elder_oblex"
+  },
+  {
+   "id": 115,
+   "name": "Awakened Tree",
+   "rarity": "Common",
+   "type": "Plant",
+   "reinforcement": 0,
+   "power": 5,
+   "effects": [
+    "Restore",
+    "Conquer / Self"
+   ],
+   "art": "awakened_tree"
+  },
+  {
+   "id": 116,
+   "name": "Myconid",
+   "rarity": "Common",
+   "type": "Plant",
+   "reinforcement": 2,
+   "power": 1,
+   "effects": [
+    "Support / Plant / 2"
+   ],
+   "art": "myconid"
+  },
+  {
+   "id": 117,
+   "name": "Vine Blight",
+   "rarity": "Common",
+   "type": "Plant",
+   "reinforcement": 2,
+   "power": 4,
+   "effects": [
+    "Weaken / x Plant"
+   ],
+   "art": "vine_blight"
+  },
+  {
+   "id": 118,
+   "name": "Myconid Sovereign",
+   "rarity": "Uncommon",
+   "type": "Plant",
+   "reinforcement": 1,
+   "power": 1,
+   "effects": [
+    "Empower / Self / x Plant",
+    "Support / Plant / x Plant"
+   ],
+   "art": "myconid_sovereign"
+  },
+  {
+   "id": 119,
+   "name": "Wood Woad",
+   "rarity": "Uncommon",
+   "type": "Plant",
+   "reinforcement": 2,
+   "power": 6,
+   "effects": [
+    "Slay / Ally / Humanoid / Restriction",
+    "Restore",
+    "Protect"
+   ],
+   "art": "wood_woad"
+  },
+  {
+   "id": 120,
+   "name": "Corpse Flower",
+   "rarity": "Rare",
+   "type": "Plant",
+   "reinforcement": 0,
+   "power": 4,
+   "effects": [
+    "Revive / 1 / Ally",
+    "Restore / 1 / Ally",
+    "Slay / 2 / Ally"
+   ],
+   "art": "corpse_flower"
+  },
+  {
+   "id": 121,
+   "name": "Treant",
+   "rarity": "Rare",
+   "type": "Plant",
+   "reinforcement": 0,
+   "power": 14,
+   "effects": [
+    "Conquer / Self"
+   ],
+   "art": "treant"
+  },
+  {
+   "id": 122,
+   "name": "Ghost",
+   "rarity": "Common",
+   "type": "Undead",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Conquer / Across",
+    "Weaken / Ally / 1d4",
+    "Slay / Self"
+   ],
+   "art": "ghost"
+  },
+  {
+   "id": 123,
+   "name": "Skeleton",
+   "rarity": "Common",
+   "type": "Undead",
+   "reinforcement": 0,
+   "power": 4,
+   "effects": [
+    "Empower / Self / 2 / Curse",
+    "Summon / Inferior / Undead / Curse"
+   ],
+   "art": "skeleton"
+  },
+  {
+   "id": 124,
+   "name": "Zombie",
+   "rarity": "Common",
+   "type": "Undead",
+   "reinforcement": 0,
+   "power": 3,
+   "effects": [
+    "Revive / Self / Curse"
+   ],
+   "art": "zombie"
+  },
+  {
+   "id": 125,
+   "name": "Wight",
+   "rarity": "Uncommon",
+   "type": "Undead",
+   "reinforcement": 1,
+   "power": 6,
+   "effects": [
+    "Slay / Inferior /",
+    "Slay / Inferior / Ally"
+   ],
+   "art": "wight"
+  },
+  {
+   "id": 126,
+   "name": "Wraith",
+   "rarity": "Rare",
+   "type": "Undead",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Slay / Ally",
+    "Revive / 2 /",
+    "Empower / Self / x Undead"
+   ],
+   "art": "wraith"
+  },
+  {
+   "id": 127,
+   "name": "Vampire",
+   "rarity": "Rare",
+   "type": "Undead",
+   "reinforcement": 1,
+   "power": 7,
+   "effects": [
+    "Weaken / Ally / 2d6 / Restriction",
+    "Empower / Self / 2d6"
+   ],
+   "art": "vampire"
+  },
+  {
+   "id": 128,
+   "name": "Lich",
+   "rarity": "Very Rare",
+   "type": "Undead",
+   "reinforcement": 4,
+   "power": 3,
+   "effects": [
+    "Slay / 3 / Ally / Restriction",
+    "Revive / 3 / Undead / Boss",
+    "Support / Undead / x Undead"
+   ],
+   "art": "lich"
+  },
+  {
+   "id": 129,
+   "name": "Mummy Lord",
+   "rarity": "Very Rare",
+   "type": "Undead",
+   "reinforcement": 3,
+   "power": 5,
+   "effects": [
+    "Revive / 3 / Inferior / Ally",
+    "Empower / 3 / Inferior / Ally / 1d4",
+    "Conquer / 3 / Inferior / Ally /"
+   ],
+   "art": "mummy_lord"
+  },
+  {
+   "id": 130,
+   "name": "Vecna",
+   "rarity": "Legendary",
+   "type": "Undead",
+   "reinforcement": 0,
+   "power": 0,
+   "effects": [
+    "Slay / Ally / (x Ally) / Boss",
+    "Summon / 8 / Undead / Boss",
+    "Support / Undead / (x Undead) / Boss"
+   ],
+   "art": "vecna"
+  }
+ ]
+}
