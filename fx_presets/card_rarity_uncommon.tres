@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/card_rarity_glow.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/fill_amount = 0.86
+shader_parameter/rarity_tier = 1.0
+shader_parameter/primary_color = Color(0.24, 0.86, 0.54, 1.0)
+shader_parameter/secondary_color = Color(0.1, 0.44, 0.32, 1.0)
+shader_parameter/intensity = 1.12
+shader_parameter/speed = 1.05
+shader_parameter/border_width = 0.054
+shader_parameter/glow_pad = 0.1
+shader_parameter/reduced_motion = 0.0

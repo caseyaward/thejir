@@ -2,6 +2,10 @@ class_name CardInst
 extends RefCounted
 ## One physical card during a game (in a deck, hand, discard pile or on the table).
 
+## Game rule: no card's Power can go above or below these limits.
+const MIN_POWER := -99
+const MAX_POWER := 99
+
 var data: Dictionary
 var owner: int = 0
 var slot: int = -1                 # 0..8 when on the table, -1 otherwise
@@ -32,7 +36,7 @@ func _init(card_data: Dictionary, owner_id: int) -> void:
 ## Current Power. A Conquered card has base Power 0 but keeps its counters.
 func power() -> int:
 	var base: int = 0 if conquered else int(data["power"])
-	return base + counters   # can go negative
+	return clampi(base + counters, MIN_POWER, MAX_POWER)   # can go negative
 
 
 ## Creature type ("" when Conquered: it ignores its type).

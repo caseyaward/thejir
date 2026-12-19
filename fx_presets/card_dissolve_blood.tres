@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/card_dissolve.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/progress = 0.44
+shader_parameter/primary_color = Color(0.88, 0.12, 0.18, 1.0)
+shader_parameter/secondary_color = Color(0.4, 0.04, 0.08, 1.0)
+shader_parameter/edge_width = 0.13
+shader_parameter/intensity = 1.64
+shader_parameter/detail = 5.4
+shader_parameter/reduced_motion = 0.0

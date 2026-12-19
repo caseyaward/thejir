@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/card_hover_pulse.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/fill_amount = 0.95
+shader_parameter/primary_color = Color(0.98, 0.56, 0.2, 1.0)
+shader_parameter/secondary_color = Color(0.68, 0.22, 0.1, 1.0)
+shader_parameter/intensity = 1.44
+shader_parameter/speed = 1.4
+shader_parameter/reduced_motion = 0.0

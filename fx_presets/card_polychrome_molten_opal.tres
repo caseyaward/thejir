@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/card_polychrome.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/fill_amount = 0.86
+shader_parameter/primary_color = Color(0.98, 0.44, 0.56, 1.0)
+shader_parameter/secondary_color = Color(0.24, 0.86, 0.96, 1.0)
+shader_parameter/intensity = 1.38
+shader_parameter/speed = 1.0
+shader_parameter/detail = 4.5
+shader_parameter/reduced_motion = 0.0

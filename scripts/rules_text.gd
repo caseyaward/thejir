@@ -20,7 +20,7 @@ static func pages() -> Array:
 		{"title": "Conditions", "visual": "across", "text":
 			"Conditions change who or how often an effect hits.\n\n" + _list(conditions())},
 		{"title": "Building a Deck", "visual": "rarity", "text":
-			"When building a deck, you are [i]not[/i] limited to just one creature type, and can mix and match to create a deck all your own!\n\n[color=%s][b]A legal deck has 20-30 cards of appropriate rarities.[/b][/color]\n\nEach card's Rarity indicates how many times a copy of [i]that specific card[/i] can be placed in your deck. However, a deck can only have [b]one Legendary card total[/b], not just one copy of a Legendary card.\n\n[i]In this game: use the Deck Builder on the main menu. Open Packs to build collections, or try Draft Mode.[/i]" % GOLD},
+			"When building a deck, you are [i]not[/i] limited to just one creature type, and can mix and match to create a deck all your own!\n\n[color=%s][b]A legal deck has 20-30 cards of appropriate rarities.[/b][/color]\n\nEach card's Rarity indicates how many times a copy of [i]that specific card[/i] can be placed in your deck. However, a deck can only have [b]one Legendary card total[/b], not just one copy of a Legendary card.\n\n[i]In this game: build decks from the cards you own in Collection > Deck Builder, and get more cards by winning games or in the Shop.[/i]" % GOLD},
 		{"title": "Additional Rules", "visual": "", "text":
 			"• Any effect or Reinforcement that affects \"adjacent\" creatures does not include diagonals.\n\n• Effects trigger in the order they appear on the card.\n\n• Turns resolve in this order: Turn begins > Player draws > Creature is played > Apply Reinforcement (if any) > Effects resolve > Apply Protected tokens (if any) > Turn ends.\n\n• If a card has \"Slay / [lb]Condition]\" or \"Conquer / [lb]Condition]\" and it targets a creature that is Protected, the effect does nothing if the Protecting creature does not meet the condition for the Slay or Conquer effect.\n\n• Effects with the Curse condition still apply on death when a creature is Quick Played.\n\n• If a creature is Slain or Conquered while its effect (that does not have the Curse condition) is resolving, the effect does not continue to resolve.\n\n• You can Slay a Conquered creature as long as it meets the conditions for the Slay effect."},
 	]
@@ -60,7 +60,7 @@ static func conditions() -> Array:
 static func terms() -> Array:
 	return [
 		["Encounter", "Your 3x3 grid of creatures."],
-		["Power", "The point value of a card, shown on the red axe. The player with the most total Power at the end wins."],
+		["Power", "The point value of a card, shown on the red axe. The player with the most total Power at the end wins. A card's Power can't go above 99 or below -99."],
 		["Reinforcement", "Shown on the yellow shield. When the card is played, each adjacent card (no diagonals) gains this much Power."],
 		["Creature Type", "Shown under the card's name. Some effects only hit certain types."],
 		["Rarity", "Shown by the coin: Common (copper, 4 copies), Uncommon (silver, 3), Rare (gold, 2), Very Rare (electrum, 1), Legendary (platinum, 1 per deck)."],

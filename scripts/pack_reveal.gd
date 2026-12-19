@@ -2,7 +2,7 @@ class_name PackReveal
 extends Control
 ## A booster pack (the card back art with crimped foil ends) that tears open
 ## and deals its 6 cards face-down. Click a card to flip it, or call reveal_all().
-## Used by the Open Packs screen and Draft Mode.
+## Used by the Shop and Draft Mode.
 
 signal opened                          # the pack has torn open and the cards are dealt
 signal card_pressed(index: int, device: int)
@@ -162,6 +162,7 @@ func open() -> void:
 	for i in 4:
 		tw.tween_property(_pack, "position:x", _pack.position.x + (12 if i % 2 == 0 else -12), 0.05)
 	tw.tween_property(_pack, "position:x", _pack.position.x, 0.05)
+	tw.tween_callback(func(): Sfx.play("card_shuffle"))
 	tw.tween_property(_top, "rotation", -0.5, 0.25).set_trans(Tween.TRANS_BACK)
 	tw.parallel().tween_property(_top, "position", _top.position + Vector2(140, -260), 0.35)
 	tw.parallel().tween_property(_top, "modulate:a", 0.0, 0.35)
@@ -169,6 +170,8 @@ func open() -> void:
 	var origin := _pack.position + Vector2(_pack.size.x / 2.0, _top.size.y + 40)
 	for i in cards.size():
 		var rc := _RevealCard.new(cards[i], RARITY_GLOW.get(cards[i]["rarity"], null))
+		var di: int = i
+		get_tree().create_timer(i * 0.08).timeout.connect(func(): Sfx.play("card_deal", -3.0, 1.0 + di * 0.02, 0))
 		var r: Rect2 = slots[i]
 		rc.place(r.size)
 		rc.position = origin - r.size / 2.0
@@ -259,7 +262,7 @@ class _RevealCard extends Control:
 	var glow_color
 	var face: CardView
 	var back: TextureRect
-	var glow: Panel
+	var glow: Control
 	var tag: Label
 	var shade: ColorRect
 
@@ -271,19 +274,14 @@ class _RevealCard extends Control:
 	func place(sz: Vector2) -> void:
 		size = sz
 		pivot_offset = sz / 2.0
-		glow = Panel.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0, 0, 0, 0)
-		sb.border_color = glow_color if glow_color != null else Color(0, 0, 0, 0)
-		sb.set_border_width_all(10)
-		sb.set_corner_radius_all(22)
-		sb.shadow_color = glow_color if glow_color != null else Color(0, 0, 0, 0)
-		sb.shadow_size = 26
-		glow.add_theme_stylebox_override("panel", sb)
-		glow.position = Vector2(-8, -8)
-		glow.size = sz + Vector2(16, 16)
-		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		glow.visible = glow_color != null
+		# Rarity seal from the FX pack: more runes, veins and sparks the rarer the card.
+		var rp := Fx.rarity_params(String(data.get("rarity", "")))
+		if rp.is_empty():
+			glow = Control.new()
+			glow_color = null
+		else:
+			glow = Fx.ring("card_rarity_glow", sz, rp)
+		glow.visible = glow_color != null      # the seal hints at the rarity before the flip
 		add_child(glow)
 		face = CardView.new()
 		face.setup(data)
@@ -324,15 +322,38 @@ class _RevealCard extends Control:
 			accept_event()
 
 	func flip() -> void:
-		var tw := create_tween()
-		tw.tween_property(self, "scale:x", 0.0, 0.14)
-		tw.tween_callback(func():
-			back.visible = false
-			face.visible = true)
-		tw.tween_property(self, "scale:x", 1.0, 0.14)
+		var rarity := String(data.get("rarity", "Common"))
+		Sfx.play("card_flip", -2.0, 1.0, 0)
+		var tier := {"Uncommon": "uncommon", "Rare": "rare", "Very Rare": "epic", "Legendary": "legendary"}
+		Sfx.play("rarity_reveal_" + tier.get(rarity, "common"), -3.0 if rarity != "Common" else -9.0, 1.0, 0)
+		var art: Texture2D = CardDB.get_art(data)
+		if art:
+			# Two-sided beat flip from the FX pack: the back turns over to the face.
+			var m := Fx.material("card_flip", {"back_texture": art, "progress": 0.0, "intensity": 1.0})
+			back.material = m
+			var tw := create_tween()
+			tw.tween_method(func(v: float): m.set_shader_parameter("progress", v), 0.0, 1.0, 0.5)
+			tw.tween_callback(func():
+				back.visible = false
+				back.material = null
+				face.visible = true
+				_after_flip(rarity))
+		else:
+			var tw := create_tween()
+			tw.tween_property(self, "scale:x", 0.0, 0.14)
+			tw.tween_callback(func():
+				back.visible = false
+				face.visible = true)
+			tw.tween_property(self, "scale:x", 1.0, 0.14)
+			tw.tween_callback(func(): _after_flip(rarity))
+
+	func _after_flip(rarity: String) -> void:
 		if glow_color != null:
-			tw.tween_property(glow, "modulate:a", 0.35, 0.25)
-			tw.tween_property(glow, "modulate:a", 1.0, 0.25)
+			var tw := create_tween()
+			tw.tween_property(glow, "modulate:a", 0.3, 0.15)
+			tw.tween_property(glow, "modulate:a", 1.0, 0.35)
+		if rarity == "Legendary":
+			face.set_foil("card_holo", {"fill_amount": 0.55, "primary_color": Color(0.98, 0.6, 0.2), "secondary_color": Color(0.9, 0.3, 0.5)})
 
 	func set_tag(text: String, col: Color) -> void:
 		tag.text = text

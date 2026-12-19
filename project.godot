@@ -11,7 +11,10 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 [autoload]
 
 CardDB="*res://scripts/card_db.gd"
+Profile="*res://scripts/profile.gd"
 DeckStore="*res://scripts/deck_store.gd"
+Sfx="*res://scripts/sfx.gd"
+Records="*res://scripts/records.gd"
 
 [display]
 

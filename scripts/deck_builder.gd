@@ -1,7 +1,9 @@
 class_name DeckBuilder
 extends Control
-## Deck builder screen: browse the catalog, build a deck, save/load/delete,
+## Deck builder screen: browse your cards, build a deck, save/load/delete,
 ## generate random decks by creature type, and export/import deck codes.
+## Decks can only use cards the current profile owns (any card in Dev Mode); a deck
+## using cards you don't own can still be saved, but not played in Single Game.
 
 signal closed
 
@@ -17,13 +19,17 @@ var _grid: GridContainer
 var _scroll: ScrollContainer
 var _type_filter: OptionButton
 var _rarity_filter: OptionButton
+var _sort: OptionButton
+## Sort choices: [label, key, descending]
+const SORTS := [["Sort: catalog order", "", false], ["Power (low-high)", "power", false], ["Power (high-low)", "power", true],
+	["Reinforcement (low-high)", "reinforcement", false], ["Reinforcement (high-low)", "reinforcement", true]]
 var _search: LineEdit
 var _name_edit: LineEdit
 var _list: ItemList
 var _count_label: Label
 var _problems_label: Label
 var _saved: OptionButton
-var _collection: OptionButton           # "All cards" or a collection from opened packs
+var _view: OptionButton                 # "Your cards" or "All cards"
 var _random_type: OptionButton
 var _code_box: TextEdit
 var _toast: Label
@@ -66,25 +72,37 @@ func _build() -> void:
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search cards or effects..."
 	_search.position = Vector2(70, 130)
-	_search.size = Vector2(520, 60)
+	_search.size = Vector2(330, 60)
 	_search.add_theme_font_size_override("font_size", 28)
 	_search.text_changed.connect(func(_t): _rebuild_grid())
 	add_child(_search)
-	_type_filter = _option(Vector2(610, 130), Vector2(330, 60))
+	_type_filter = _option(Vector2(415, 130), Vector2(265, 60))
 	_type_filter.add_item("All types")
 	for t in DeckStore.DECK_TYPES:
 		_type_filter.add_item(t)
 	_type_filter.item_selected.connect(func(_i): _rebuild_grid())
 	add_child(_type_filter)
-	_rarity_filter = _option(Vector2(960, 130), Vector2(300, 60))
+	_rarity_filter = _option(Vector2(695, 130), Vector2(240, 60))
 	_rarity_filter.add_item("All rarities")
 	for r in CardDB.RARITY_LIMITS.keys():
 		_rarity_filter.add_item(r)
 	_rarity_filter.item_selected.connect(func(_i): _rebuild_grid())
 	add_child(_rarity_filter)
-	_collection = _option(Vector2(1280, 130), Vector2(590, 60))
-	_collection.item_selected.connect(_on_collection_selected)
-	add_child(_collection)
+	_sort = _option(Vector2(950, 130), Vector2(315, 60))
+	_sort.add_theme_font_size_override("font_size", 23)
+	_sort.clip_text = true
+	for so in SORTS:
+		_sort.add_item(so[0])
+	_sort.tooltip_text = "Sort the cards by Power or Reinforcement"
+	_sort.item_selected.connect(func(_i):
+		_rebuild_grid()
+		_refresh_deck())
+	add_child(_sort)
+	_view = _option(Vector2(1280, 130), Vector2(590, 60))
+	_view.add_item("Show: cards you own")
+	_view.add_item("Show: all cards")
+	_view.item_selected.connect(func(_i): _rebuild_grid())
+	add_child(_view)
 
 	# --- collection grid
 	_scroll = ScrollContainer.new()
@@ -117,7 +135,7 @@ func _build() -> void:
 	var gen := _button("Generate", Vector2(1660, 1070), Vector2(210, 64))
 	gen.pressed.connect(_on_generate)
 	add_child(gen)
-	var gen_note := _label("Replaces the deck on the right\nwith 20 random legal cards.", 24, Color("e0d0c0"))
+	var gen_note := _label("Replaces the deck on the right with\n20 random legal cards you own.", 24, Color("e0d0c0"))
 	gen_note.position = Vector2(1310, 1150)
 	add_child(gen_note)
 
@@ -157,6 +175,12 @@ func _build() -> void:
 	_list.size = Vector2(650, 560)
 	_list.add_theme_font_size_override("font_size", 26)
 	_list.item_clicked.connect(_on_list_clicked)
+	# Hovering a row previews that card (ItemList has no per-row hover signal).
+	_list.gui_input.connect(func(ev):
+		if ev is InputEventMouseMotion:
+			var i := _list.get_item_at_position(ev.position, true)
+			if i >= 0:
+				_show_preview(DeckStore.card_by_id(int(_list.get_item_metadata(i)))))
 	add_child(_list)
 
 	_problems_label = _label("", 24, Color("ffb3a0"))
@@ -195,9 +219,9 @@ func _build() -> void:
 	imp.pressed.connect(_on_import)
 	add_child(imp)
 
-	_toast = _label("", 30, GOLD)
-	_toast.position = Vector2(1925, 1365)
-	_toast.size = Vector2(650, 50)
+	_toast = _label("", 25, GOLD)
+	_toast.position = Vector2(1925, 1358)
+	_toast.size = Vector2(650, 70)
 	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_toast)
 
@@ -209,9 +233,9 @@ func _rebuild_grid() -> void:
 	var q := _search.text.strip_edges().to_lower()
 	var t := "" if _type_filter.selected <= 0 else _type_filter.get_item_text(_type_filter.selected)
 	var r := "" if _rarity_filter.selected <= 0 else _rarity_filter.get_item_text(_rarity_filter.selected)
-	var owned = _owned()
-	for c in CardDB.cards:
-		if owned != null and int(owned.get(str(c["id"]), 0)) <= 0:
+	var all := _view.selected == 1
+	for c in _sorted(CardDB.cards):
+		if not all and Profile.owned(c["id"]) <= 0:
 			continue
 		if t != "" and not str(c["type"]).to_lower().contains(t.to_lower()):
 			continue
@@ -223,6 +247,28 @@ func _rebuild_grid() -> void:
 				continue
 		_grid.add_child(_make_holder(c))
 	_update_badges()
+
+
+func _sort_key() -> String:
+	return SORTS[maxi(_sort.selected, 0)][1] if _sort else ""
+
+
+func _sort_desc() -> bool:
+	return SORTS[maxi(_sort.selected, 0)][2] if _sort else false
+
+
+## Cards in the chosen order (ties by name); catalog order when no sort is picked.
+func _sorted(cards: Array) -> Array:
+	var key := _sort_key()
+	if key == "":
+		return cards
+	var out := cards.duplicate()
+	var desc := _sort_desc()
+	out.sort_custom(func(a, b):
+		if int(a[key]) != int(b[key]):
+			return int(a[key]) > int(b[key]) if desc else int(a[key]) < int(b[key])
+		return str(a["name"]) < str(b["name"]))
+	return out
 
 
 func _make_holder(c: Dictionary) -> Control:
@@ -237,7 +283,7 @@ func _make_holder(c: Dictionary) -> Control:
 	v.gui_input.connect(_on_card_input.bind(c))
 	v.hovered.connect(func(_v): _show_preview(c))
 	holder.add_child(v)
-	var badge := _label("", 34, GOLD)
+	var badge := _label("", 28, GOLD)
 	badge.name = "Badge"
 	badge.position = Vector2(0, CELL.y - 60)
 	badge.size = Vector2(CELL.x, 50)
@@ -253,62 +299,33 @@ func _update_badges() -> void:
 		var holder: Control = _holders[k]
 		var c := DeckStore.card_by_id(int(k))
 		var n := int(deck["cards"].get(k, 0))
-		var lim := DeckStore.limit_for(c)
-		var owned = _owned()
-		if owned != null:
-			lim = mini(lim, int(owned.get(k, 0)))
+		var own := Profile.owned(int(k))
+		var lim := mini(DeckStore.limit_for(c), own)
 		var badge: Label = holder.get_node("Badge")
-		if owned != null:
-			badge.text = "%d / %d  (own %d)" % [n, lim, int(owned.get(k, 0))]
-		else:
+		if own <= 0:
+			badge.text = "Not owned"
+			holder.modulate = Color(0.45, 0.45, 0.45)
+			continue
+		if Profile.dev_mode():
 			badge.text = ("In deck: %d / %d" % [n, lim]) if n > 0 else ""
+		else:
+			badge.text = "%d/%d · own %d" % [n, lim, own]
 		holder.modulate = Color.WHITE if n < lim else Color(0.7, 0.7, 0.7)
 
 
 # --- deck panel -----------------------------------------------------------------
 
-## Card counts of the deck's collection, or null when the deck may use every card.
-func _owned():
-	var nm := str(deck.get("collection", ""))
-	if nm == "":
-		return null
-	return DeckStore.get_collection(nm).get("cards", {})
-
-
-func _refresh_collections() -> void:
-	_collection.clear()
-	_collection.add_item("All cards (no collection)")
-	var nm := str(deck.get("collection", ""))
-	var names := DeckStore.collection_names()
-	if nm != "" and not names.has(nm):
-		names.append(nm)
-	for i in names.size():
-		_collection.add_item("Collection: %s" % names[i])
-		if names[i] == nm:
-			_collection.select(i + 1)
-	if nm == "":
-		_collection.select(0)
-
-
-func _on_collection_selected(i: int) -> void:
-	deck["collection"] = "" if i <= 0 else _collection.get_item_text(i).trim_prefix("Collection: ")
-	_dirty = true
-	_rebuild_grid()
-	_refresh_deck()
-	_say("This deck can only use cards from \"%s\"." % deck["collection"] if deck["collection"] != "" else "This deck can use any card.")
-
-
 func _refresh_deck() -> void:
 	_name_edit.text = deck["name"]
-	if _collection.item_count == 0 or str(deck.get("collection", "")) != ("" if _collection.selected <= 0 else _collection.get_item_text(_collection.selected).trim_prefix("Collection: ")):
-		_refresh_collections()
-		_rebuild_grid()
 	_list.clear()
 	var ids: Array = deck["cards"].keys()
 	ids.sort_custom(func(a, b):
 		var ca := DeckStore.card_by_id(int(a))
 		var cb := DeckStore.card_by_id(int(b))
-		if ca["type"] != cb["type"]:
+		var key := _sort_key()
+		if key != "" and int(ca[key]) != int(cb[key]):
+			return int(ca[key]) > int(cb[key]) if _sort_desc() else int(ca[key]) < int(cb[key])
+		if key == "" and ca["type"] != cb["type"]:
 			return str(ca["type"]) < str(cb["type"])
 		return str(ca["name"]) < str(cb["name"]))
 	for k in ids:
@@ -318,8 +335,14 @@ func _refresh_deck() -> void:
 	var n := DeckStore.size_of(deck)
 	_count_label.text = "%d cards  (legal decks have %d-%d)" % [n, DeckStore.MIN_SIZE, DeckStore.MAX_SIZE]
 	var probs := DeckStore.problems(deck)
-	_problems_label.text = " ".join(probs) if not probs.is_empty() else "Deck is legal."
-	_problems_label.add_theme_color_override("font_color", Color("ffb3a0") if not probs.is_empty() else Color("b8ffb0"))
+	var missing := DeckStore.ownership_problems(deck)
+	if not probs.is_empty():
+		_problems_label.text = " ".join(probs)
+	elif not missing.is_empty():
+		_problems_label.text = "Legal, but uses cards you don't own, so it can't be played in Single Game. " + " ".join(missing.slice(0, 3))
+	else:
+		_problems_label.text = "Deck is legal."
+	_problems_label.add_theme_color_override("font_color", Color("b8ffb0") if probs.is_empty() and missing.is_empty() else (Color("ffd98a") if probs.is_empty() else Color("ffb3a0")))
 	_update_badges()
 
 
@@ -337,9 +360,15 @@ func _refresh_saved(select: String = "") -> void:
 
 func _add(c: Dictionary) -> void:
 	var why := DeckStore.can_add(deck, c)
+	var k0 := str(c["id"])
+	if why == "" and int(deck["cards"].get(k0, 0)) >= Profile.owned(c["id"]):
+		var own := Profile.owned(c["id"])
+		why = "You don't own %s. Buy it in the Shop." % c["name"] if own <= 0 else "You own %d %s. Buy more in the Shop." % [own, c["name"]]
 	if why != "":
+		Sfx.play("ui_error", -4.0)
 		_say(why)
 		return
+	Sfx.play("card_deal", -4.0)
 	var k := str(c["id"])
 	deck["cards"][k] = int(deck["cards"].get(k, 0)) + 1
 	_dirty = true
@@ -349,6 +378,7 @@ func _add(c: Dictionary) -> void:
 func _remove(k: String) -> void:
 	if not deck["cards"].has(k):
 		return
+	Sfx.play("card_discard", -5.0)
 	deck["cards"][k] = int(deck["cards"][k]) - 1
 	if int(deck["cards"][k]) <= 0:
 		deck["cards"].erase(k)
@@ -372,7 +402,7 @@ func _on_list_clicked(index: int, _pos: Vector2, button: int) -> void:
 
 
 func _on_new() -> void:
-	deck = {"name": "New deck", "cards": {}, "collection": deck.get("collection", "")}
+	deck = {"name": "New deck", "cards": {}}
 	_dirty = false
 	_refresh_deck()
 	_refresh_saved()
@@ -384,7 +414,7 @@ func _on_saved_selected(i: int) -> void:
 	var d := DeckStore.get_deck(_saved.get_item_text(i))
 	if d.is_empty():
 		return
-	deck = {"name": d["name"], "cards": d["cards"].duplicate(), "collection": d.get("collection", ""), "draft": d.get("draft", false)}
+	deck = {"name": d["name"], "cards": d["cards"].duplicate(), "draft": d.get("draft", false)}
 	_dirty = false
 	_refresh_deck()
 	_say("Loaded \"%s\"." % d["name"])
@@ -396,11 +426,17 @@ func _on_save() -> void:
 		_say("Give the deck a name first.")
 		return
 	deck["name"] = nm
+	Sfx.play("ui_confirm", -3.0)
 	DeckStore.save_deck(deck)
 	_dirty = false
 	_refresh_saved(nm)
 	var probs := DeckStore.problems(deck)
-	_say("Saved \"%s\"." % nm if probs.is_empty() else "Saved \"%s\" (not legal yet, so it can't be picked for a game)." % nm)
+	if not probs.is_empty():
+		_say("Saved \"%s\" (not legal yet, so it can't be picked for a game)." % nm)
+	elif not DeckStore.ownership_problems(deck).is_empty():
+		_say("Saved \"%s\" (it uses cards you don't own, so it's for Multiplayer only)." % nm)
+	else:
+		_say("Saved \"%s\"." % nm)
 
 
 func _on_delete() -> void:
@@ -415,11 +451,15 @@ func _on_delete() -> void:
 
 func _on_generate() -> void:
 	var t := "" if _random_type.selected <= 0 else _random_type.get_item_text(_random_type.selected)
-	deck = DeckStore.random_deck(t, DeckStore.RANDOM_SIZE, false, str(deck.get("collection", "")))
+	deck = DeckStore.random_deck(t, DeckStore.RANDOM_SIZE, false, true)
+	deck.erase("owned_only")
 	_dirty = true
 	_refresh_deck()
 	_refresh_saved()
-	_say("Generated \"%s\". Rename it and Save to keep it." % deck["name"])
+	if DeckStore.size_of(deck) < DeckStore.MIN_SIZE:
+		_say("You don't own enough cards for a full random deck yet. Visit the Shop!")
+	else:
+		_say("Generated \"%s\" from your cards. Rename it and Save to keep it." % deck["name"])
 
 
 func _on_export() -> void:

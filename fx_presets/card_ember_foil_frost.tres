@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/card_ember_foil.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/fill_amount = 0.86
+shader_parameter/primary_color = Color(0.24, 0.8, 0.98, 1.0)
+shader_parameter/secondary_color = Color(0.1, 0.26, 0.54, 1.0)
+shader_parameter/intensity = 1.38
+shader_parameter/speed = 0.95
+shader_parameter/detail = 5.8
+shader_parameter/reduced_motion = 0.0

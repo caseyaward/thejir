@@ -1,11 +1,10 @@
 extends Node
 ## Saved decks, deck codes, deck rules and random deck generation.
-## Autoloaded as "DeckStore". Decks are saved to user://decks.json
-## (on Windows: %APPDATA%/Godot/app_userdata/Thejir/decks.json).
+## Autoloaded as "DeckStore". Decks are saved in the current profile's folder
+## (user://profiles/<id>/decks.json; on Windows %APPDATA%/Godot/app_userdata/Thejir/).
 ##
 ## A deck is a Dictionary: { "name": String, "cards": { "<card id>": count } }
 
-const SAVE_PATH := "user://decks.json"
 const CODE_PREFIX := "THJ1"
 const MIN_SIZE := 20
 const MAX_SIZE := 30
@@ -15,39 +14,37 @@ const RANDOM_SIZE := 20
 const DECK_TYPES := ["Aberration", "Beast", "Celestial", "Construct", "Dragon", "Elemental",
 	"Fey", "Fiend", "Giant", "Goblinoid", "Humanoid", "Monstrosity", "Ooze", "Plant", "Undead"]
 
-const COLLECTION_PATH := "user://collections.json"
-const COLLECTION_PREFIX := "THC1"
-
 var decks: Array = []   # Array of deck Dictionaries, in save order
-## Card collections from opened packs: { "name": String, "cards": { "<card id>": count } }.
-## A deck with "collection" set may only use cards from that collection.
-var collections: Array = []
 
 
 func _ready() -> void:
 	load_decks()
-	load_collections()
+	Profile.changed.connect(load_decks)
+
+
+func save_path() -> String:
+	return Profile.path("decks.json")
 
 
 # --- saving -------------------------------------------------------------------
 
 func load_decks() -> void:
 	decks = []
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path()):
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(save_path(), FileAccess.READ)
 	var parsed = JSON.parse_string(f.get_as_text())
 	if typeof(parsed) == TYPE_ARRAY:
 		for d in parsed:
 			if typeof(d) == TYPE_DICTIONARY and d.has("name") and d.has("cards"):
 				decks.append({"name": str(d["name"]), "cards": _clean_counts(d["cards"]),
-					"collection": str(d.get("collection", "")), "draft": bool(d.get("draft", false))})
+					"draft": bool(d.get("draft", false))})
 
 
 func save_all() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f == null:
-		push_error("Could not write " + SAVE_PATH)
+		push_error("Could not write " + save_path())
 		return
 	f.store_string(JSON.stringify(decks, "  "))
 
@@ -69,7 +66,7 @@ func get_deck(deck_name: String) -> Dictionary:
 ## Saves (or replaces) a deck by name.
 func save_deck(deck: Dictionary) -> void:
 	var copy := {"name": deck["name"].strip_edges(), "cards": _clean_counts(deck["cards"]),
-		"collection": str(deck.get("collection", "")), "draft": bool(deck.get("draft", false))}
+		"draft": bool(deck.get("draft", false))}
 	for i in decks.size():
 		if decks[i]["name"] == copy["name"]:
 			decks[i] = copy
@@ -127,16 +124,27 @@ func problems(deck: Dictionary) -> Array:
 			out.append("%s: max %d copies (%s)." % [c["name"], limit_for(c), c["rarity"]])
 	if legendary_count(deck) > 1 and not deck.get("draft", false):
 		out.append("Only 1 Legendary card per deck.")
-	var col_name := str(deck.get("collection", ""))
-	if col_name != "":
-		var col := get_collection(col_name)
-		if col.is_empty():
-			out.append("Its collection \"%s\" no longer exists." % col_name)
-		else:
-			for k in deck["cards"]:
-				if int(deck["cards"][k]) > int(col["cards"].get(k, 0)):
-					var c := card_by_id(int(k))
-					out.append("Collection \"%s\" only has %d %s." % [col_name, int(col["cards"].get(k, 0)), c.get("name", "?")])
+	return out
+
+
+## Cards the deck uses more copies of than the current profile owns. Empty = all owned
+## (always, in Dev Mode). Single Game needs this as well as a legal deck.
+func ownership_problems(deck: Dictionary) -> Array:
+	var out: Array = []
+	for k in deck["cards"]:
+		var have := Profile.owned(int(k))
+		if int(deck["cards"][k]) > have:
+			var c := card_by_id(int(k))
+			out.append("You own %d %s (the deck uses %d)." % [have, c.get("name", "?"), int(deck["cards"][k])])
+	return out
+
+
+## Saved decks that are legal and use only owned cards: the decks Single Game allows.
+func playable_names() -> Array:
+	var out: Array = []
+	for d in decks:
+		if problems(d).is_empty() and ownership_problems(d).is_empty():
+			out.append(d["name"])
 	return out
 
 
@@ -151,17 +159,12 @@ func can_add(deck: Dictionary, card: Dictionary) -> String:
 		return "Only 1 Legendary card per deck."
 	if size_of(deck) >= MAX_SIZE:
 		return "Decks hold at most %d cards." % MAX_SIZE
-	var col_name := str(deck.get("collection", ""))
-	if col_name != "":
-		var owned := int(get_collection(col_name).get("cards", {}).get(key, 0))
-		if have >= owned:
-			return "Your collection \"%s\" has %d %s." % [col_name, owned, card["name"]]
 	return ""
 
 
 ## Turns a list of card Dictionaries into a saveable deck.
 func deck_from_list(deck_name: String, cards: Array, draft := false) -> Dictionary:
-	var d := {"name": deck_name, "cards": {}, "collection": "", "draft": draft}
+	var d := {"name": deck_name, "cards": {}, "draft": draft}
 	for c in cards:
 		var k := str(int(c["id"]))
 		d["cards"][k] = int(d["cards"].get(k, 0)) + 1
@@ -205,7 +208,7 @@ func export_code(deck: Dictionary, prefix: String = CODE_PREFIX) -> String:
 ## Returns a deck Dictionary, or {"error": "..."} if the code can't be read.
 func import_code(code: String, prefix: String = CODE_PREFIX) -> Dictionary:
 	code = code.strip_edges().replace(" ", "").replace("\n", "")
-	var what := "deck" if prefix == CODE_PREFIX else "collection"
+	var what := "deck"
 	if not code.begins_with(prefix + "."):
 		return {"error": "That isn't a Thejir %s code (it should start with %s.)." % [what, prefix]}
 	var body := Marshalls.base64_to_utf8(code.substr(prefix.length() + 1))
@@ -227,77 +230,7 @@ func import_code(code: String, prefix: String = CODE_PREFIX) -> Dictionary:
 	return deck
 
 
-# --- collections and packs -----------------------------------------------------
-
-func load_collections() -> void:
-	collections = []
-	if not FileAccess.file_exists(COLLECTION_PATH):
-		return
-	var parsed = JSON.parse_string(FileAccess.open(COLLECTION_PATH, FileAccess.READ).get_as_text())
-	if typeof(parsed) == TYPE_ARRAY:
-		for d in parsed:
-			if typeof(d) == TYPE_DICTIONARY and d.has("name") and d.has("cards"):
-				collections.append({"name": str(d["name"]), "cards": _clean_counts(d["cards"])})
-
-
-func save_collections() -> void:
-	var f := FileAccess.open(COLLECTION_PATH, FileAccess.WRITE)
-	if f == null:
-		push_error("Could not write " + COLLECTION_PATH)
-		return
-	f.store_string(JSON.stringify(collections, "  "))
-
-
-func collection_names() -> Array:
-	return collections.map(func(c): return c["name"])
-
-
-func get_collection(col_name: String) -> Dictionary:
-	for c in collections:
-		if c["name"] == col_name:
-			return c
-	return {}
-
-
-## Adds cards (Array of card Dictionaries) to a collection, creating it if needed.
-func add_to_collection(col_name: String, cards: Array) -> void:
-	var col := get_collection(col_name)
-	if col.is_empty():
-		col = {"name": col_name, "cards": {}}
-		collections.append(col)
-	for c in cards:
-		var k := str(int(c["id"]))
-		col["cards"][k] = int(col["cards"].get(k, 0)) + 1
-	save_collections()
-
-
-## Saves (or replaces) a whole collection, e.g. one imported from a code.
-func save_collection(col: Dictionary) -> void:
-	var copy := {"name": str(col["name"]).strip_edges(), "cards": _clean_counts(col["cards"])}
-	for i in collections.size():
-		if collections[i]["name"] == copy["name"]:
-			collections[i] = copy
-			save_collections()
-			return
-	collections.append(copy)
-	save_collections()
-
-
-func delete_collection(col_name: String) -> void:
-	for i in collections.size():
-		if collections[i]["name"] == col_name:
-			collections.remove_at(i)
-			save_collections()
-			return
-
-
-func export_collection_code(col: Dictionary) -> String:
-	return export_code(col, COLLECTION_PREFIX)
-
-
-func import_collection_code(code: String) -> Dictionary:
-	return import_code(code, COLLECTION_PREFIX)
-
+# --- packs ---------------------------------------------------------------------
 
 ## Booster pack odds. Each pack has 6 cards: one is guaranteed Uncommon or
 ## better, the other 5 roll on these odds (the rest are Common).
@@ -339,15 +272,15 @@ func open_pack() -> Array:
 ## Random legal deck. creature_type "" = any type.
 ## Type decks use as many cards of that type as the rarity limits allow,
 ## topped up with other random cards if the type is too small to fill a deck.
-func random_deck(creature_type: String = "", size: int = RANDOM_SIZE, prefer_art: bool = false, collection: String = "") -> Dictionary:
-	var deck := {"name": ("Random %s" % creature_type) if creature_type != "" else "Random deck", "cards": {}, "collection": collection}
-	var owned: Dictionary = get_collection(collection).get("cards", {}) if collection != "" else {}
+## owned_only: use only cards the current profile owns, up to the copies owned.
+func random_deck(creature_type: String = "", size: int = RANDOM_SIZE, prefer_art: bool = false, owned_only: bool = false) -> Dictionary:
+	var deck := {"name": ("Random %s" % creature_type) if creature_type != "" else "Random deck", "cards": {}, "owned_only": owned_only}
 	var on_type: Array = []
 	var others: Array = []
 	for c in CardDB.cards:
 		if prefer_art and not CardDB.has_art(c):
 			continue
-		if collection != "" and int(owned.get(str(c["id"]), 0)) <= 0:
+		if owned_only and Profile.owned(c["id"]) <= 0:
 			continue
 		if creature_type == "" or str(c["type"]).to_lower().contains(creature_type.to_lower()):
 			on_type.append(c)
@@ -364,7 +297,7 @@ func _fill(deck: Dictionary, pool: Array, size: int) -> void:
 	while size_of(deck) < size and guard < 4000 and not pool.is_empty():
 		guard += 1
 		var c: Dictionary = pool.pick_random()
-		if can_add(deck, c) == "":
+		if can_add(deck, c) == "" and (not deck.get("owned_only", false) or int(deck["cards"].get(str(c["id"]), 0)) < Profile.owned(c["id"])):
 			var key := str(c["id"])
 			deck["cards"][key] = int(deck["cards"].get(key, 0)) + 1
 

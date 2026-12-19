@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/hud_buff_pulse.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/fill_amount = 0.9
+shader_parameter/primary_color = Color(0.22, 0.88, 0.56, 1.0)
+shader_parameter/danger_mode = 0.0
+shader_parameter/intensity = 1.38
+shader_parameter/speed = 1.3
+shader_parameter/reduced_motion = 0.0

@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/card_glitch.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/fill_amount = 0.74
+shader_parameter/primary_color = Color(0.2, 0.92, 0.98, 1.0)
+shader_parameter/secondary_color = Color(0.98, 0.28, 0.38, 1.0)
+shader_parameter/intensity = 1.34
+shader_parameter/speed = 2.2
+shader_parameter/detail = 16.0
+shader_parameter/reduced_motion = 0.0

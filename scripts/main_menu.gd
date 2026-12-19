@@ -9,9 +9,13 @@ extends Control
 signal start_single_game(ai: bool, pad: bool)
 signal open_draft(players: String)      # "single" or "multi"
 signal open_builder
-signal open_packs
+signal open_shop
+signal open_profiles
+signal open_duel                         # Single Player > Single Game
+signal decks_opened(players: String)     # the Single Game deck page is about to show
 signal open_how_to_play
 signal speed_changed(index: int)
+signal open_survival
 
 const W := 2660.0
 const H := 1470.0
@@ -37,6 +41,7 @@ const SLOT_BL := Vector2(COL_L, ROW_B)
 const SLOT_BR := Vector2(COL_R, ROW_B)
 const SLOT_BC := Vector2(W / 2.0 - (VIS_L + VIS_R) / 2.0, ROW_B)
 const INK := Color("1d1712")
+const ARROW := preload("res://assets/menu/arrow_left.png")
 
 var deck_box: Control                  # game.gd puts the deck pickers here
 var speeds: Array = []                 # [[name, mult], ...] from game.gd
@@ -48,19 +53,18 @@ var _video: VideoStreamPlayer
 var _title: TextureRect
 var _pages := {}                       # name -> Control
 var _page := ""
-var _deck_players := "single"
+var deck_players := "single"
 var _deck_start_single: Control
 var _deck_start_multi: Control
 var _result: Control
 var _result_title: Label
 var _result_detail: Label
 var _howto: Control
-var _speed_pick: OptionButton
-var _fs_check: CheckButton
-var _vol_slider: HSlider
-var _vol_value: Label
+var _options_holder: Control
+var _records_holder: Control
 var _parchment: Texture2D
 var _intro_done := false
+var _badge: Control
 
 
 func _ready() -> void:
@@ -104,15 +108,17 @@ func _ready() -> void:
 	add_child(_title)
 
 	_build_main()
-	_build_two_choice("single", "Single Game", "Draft Mode",
-		func(): _show_decks("single"), func(): open_draft.emit("single"))
+	_build_four("single", "Single Game", "Draft Mode", "Survival",
+		func(): open_duel.emit(), func(): open_draft.emit("single"), func(): open_survival.emit())
 	_build_two_choice("multi", "Single Game", "Draft Mode",
 		func(): _show_decks("multi"), func(): open_draft.emit("multi"))
-	_build_two_choice("collection", "Deck Builder", "Open Packs",
-		func(): open_builder.emit(), func(): open_packs.emit())
+	_build_four("collection", "Deck Builder", "Shop", "Records",
+		func(): open_builder.emit(), func(): open_shop.emit(), func(): _show_page("records", true))
 	_build_options()
+	_build_records()
 	_build_decks()
 	_build_result()
+	_build_badge()
 	_show_page("main", false)
 	visibility_changed.connect(func():
 		if _video:
@@ -150,6 +156,11 @@ func set_result(title: String, detail: String) -> void:
 
 func _show_page(name: String, animate: bool) -> void:
 	_page = name
+	refresh_badge()
+	if name == "options":
+		_refresh_options_box()
+	elif name == "records":
+		_refresh_records()
 	for k in _pages:
 		(_pages[k] as Control).visible = k == name
 	_result.visible = name == "main" and _result_title.text != ""
@@ -195,6 +206,15 @@ func _build_main() -> void:
 	_howto = _text_button(self, "How to Play", Vector2(W - BTN.x * 0.6 - 24, H - BTN.y * 0.6 - 16), 0.6, 40, Vector2(300, 0), func(): open_how_to_play.emit())
 
 
+## Three choices plus Back on the 2x2 grid (Back bottom-right).
+func _build_four(name: String, a: String, b: String, c: String, on_a: Callable, on_b: Callable, on_c: Callable) -> void:
+	var p := _new_page(name)
+	_text_button(p, a, SLOT_TL, 1.0, 54, Vector2(-500, 0), on_a)
+	_text_button(p, b, SLOT_TR, 1.0, 54, Vector2(500, 0), on_b)
+	_text_button(p, c, SLOT_BL, 1.0, 54, Vector2(-500, 0), on_c)
+	_text_button(p, "←  Back", SLOT_BR, 1.0, 62, Vector2(500, 0), func(): _show_page("main", true))
+
+
 func _build_two_choice(name: String, a: String, b: String, on_a: Callable, on_b: Callable) -> void:
 	var p := _new_page(name)
 	_text_button(p, a, SLOT_TL, 1.0, 54, Vector2(-500, 0), on_a)
@@ -204,91 +224,186 @@ func _build_two_choice(name: String, a: String, b: String, on_a: Callable, on_b:
 
 func _build_options() -> void:
 	var p := _new_page("options")
-	var holder := Control.new()
-	holder.size = Vector2(1060, 330)
-	holder.scale = Vector2(1.15, 1.15)
-	holder.position = Vector2(W / 2.0 - 1060 * 1.15 / 2.0, ROW_T + 10)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.set_meta("from", Vector2(0, 200))
-	p.add_child(holder)
-	holder.add_child(_dark_panel(Vector2(1060, 330)))
+	_options_holder = Control.new()
+	_options_holder.size = Vector2(1060, 520)
+	_options_holder.scale = Vector2(1.05, 1.05)
+	_options_holder.position = Vector2(W / 2.0 - 1060 * 1.05 / 2.0, ROW_T - 25)
+	_options_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_options_holder.set_meta("from", Vector2(0, 200))
+	p.add_child(_options_holder)
+	_text_button(p, "←  Back", Vector2(W / 2.0 - (VIS_L + VIS_R) / 2.0 * 0.8, ROW_T - 25 + 520 * 1.05 + 2), 0.8, 62, Vector2(0, 300), func(): _show_page("main", true))
+
+
+## The Options controls (Fullscreen, Computer turn speed, Volume) in a 1060x330 box.
+## full (the title screen's Options) adds Change Profile and Dev Mode: 1060x520.
+## Built fresh each time so the menu and the pause menu always show current values.
+func make_options_box(full := false) -> Control:
+	var box := Control.new()
+	var h := 520.0 if full else 330.0
+	box.size = Vector2(1060, h)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_dark_panel(Vector2(1060, h)))
 	var rows := ["Fullscreen", "Computer turn speed", "Volume"]
+	if full:
+		rows.append_array(["Profile", "Dev Mode"])
 	for i in rows.size():
 		var l := _label(rows[i], 36, Color("f1dca0"))
 		l.position = Vector2(50, 30 + i * 96)
 		l.size = Vector2(420, 70)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		holder.add_child(l)
-	_fs_check = CheckButton.new()
-	_fs_check.position = Vector2(500, 36)
-	_fs_check.add_theme_font_size_override("font_size", 32)
-	_fs_check.text = "On" if fullscreen else "Off"
-	_fs_check.button_pressed = fullscreen
-	_fs_check.scale = Vector2(1.6, 1.6)
-	_fs_check.toggled.connect(func(on: bool):
-		fullscreen = on
-		_fs_check.text = "On" if on else "Off"
-		_apply_window_settings()
-		_save_settings())
-	holder.add_child(_fs_check)
-	_speed_pick = OptionButton.new()
-	_speed_pick.position = Vector2(500, 128)
-	_speed_pick.size = Vector2(500, 66)
-	_speed_pick.add_theme_font_size_override("font_size", 30)
-	_speed_pick.get_popup().add_theme_font_size_override("font_size", 30)
-	_speed_pick.item_selected.connect(func(i: int):
-		speed = i
-		speed_changed.emit(i)
-		_save_settings())
-	holder.add_child(_speed_pick)
-	_vol_slider = HSlider.new()
-	_vol_slider.position = Vector2(500, 236)
-	_vol_slider.size = Vector2(380, 50)
-	_vol_slider.min_value = 0
-	_vol_slider.max_value = 100
-	_vol_slider.step = 1
-	_vol_slider.value = round(volume * 100.0)
-	_vol_slider.scale = Vector2(1.0, 1.0)
-	var grab := _vol_slider.get_theme_icon("grabber")
-	_vol_slider.add_theme_constant_override("grabber_offset", 0)
+		box.add_child(l)
+	var fs := CheckButton.new()
+	fs.position = Vector2(500, 36)
+	fs.add_theme_font_size_override("font_size", 32)
+	fs.text = "On" if fullscreen else "Off"
+	fs.button_pressed = fullscreen
+	fs.scale = Vector2(1.6, 1.6)
+	fs.toggled.connect(func(on: bool):
+		fs.text = "On" if on else "Off"
+		set_fullscreen(on))
+	box.add_child(fs)
+	var sp := OptionButton.new()
+	sp.position = Vector2(500, 128)
+	sp.size = Vector2(500, 66)
+	sp.add_theme_font_size_override("font_size", 30)
+	sp.get_popup().add_theme_font_size_override("font_size", 30)
+	for item in speeds:
+		sp.add_item(item[0])
+	if speeds.size() > 0:
+		sp.select(clampi(speed, 0, speeds.size() - 1))
+	sp.item_selected.connect(set_speed)
+	box.add_child(sp)
+	var vol := HSlider.new()
+	vol.position = Vector2(500, 236)
+	vol.size = Vector2(380, 50)
+	vol.min_value = 0
+	vol.max_value = 100
+	vol.step = 1
+	vol.value = round(volume * 100.0)
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color(0.25, 0.2, 0.15)
 	track.content_margin_top = 8
 	track.content_margin_bottom = 8
 	track.set_corner_radius_all(8)
-	_vol_slider.add_theme_stylebox_override("slider", track)
+	vol.add_theme_stylebox_override("slider", track)
 	var filled := track.duplicate() as StyleBoxFlat
 	filled.bg_color = Color("d9a640")
-	_vol_slider.add_theme_stylebox_override("grabber_area", filled)
-	_vol_slider.add_theme_stylebox_override("grabber_area_highlight", filled)
-	if grab:
-		_vol_slider.add_theme_icon_override("grabber", grab)
-	_vol_slider.value_changed.connect(func(v: float):
-		volume = v / 100.0
-		_vol_value.text = "%d%%" % int(v)
-		_apply_volume()
-		_save_settings())
-	holder.add_child(_vol_slider)
-	_vol_value = _label("%d%%" % int(round(volume * 100.0)), 32, Color.WHITE)
-	_vol_value.position = Vector2(900, 226)
-	_vol_value.size = Vector2(120, 70)
-	_vol_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	holder.add_child(_vol_value)
-	var note := _label("No sound in the game yet; the setting is saved for later.", 24, Color("c8b8a8"))
-	note.position = Vector2(50, 290)
-	note.size = Vector2(960, 34)
-	holder.add_child(note)
-	_text_button(p, "←  Back", Vector2(SLOT_BC.x, ROW_T + 10 + 330 * 1.15 + 20), 1.0, 62, Vector2(0, 300), func(): _show_page("main", true))
+	vol.add_theme_stylebox_override("grabber_area", filled)
+	vol.add_theme_stylebox_override("grabber_area_highlight", filled)
+	var val := _label("%d%%" % int(round(volume * 100.0)), 32, Color.WHITE)
+	val.position = Vector2(900, 226)
+	val.size = Vector2(120, 70)
+	val.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	vol.value_changed.connect(func(v: float):
+		val.text = "%d%%" % int(v)
+		set_volume(v / 100.0))
+	box.add_child(vol)
+	box.add_child(val)
+	if full:
+		var prof := Button.new()
+		prof.text = "Change Profile  (%s)" % Profile.display_name()
+		prof.clip_text = true
+		prof.position = Vector2(500, 318)
+		prof.size = Vector2(500, 66)
+		prof.add_theme_font_size_override("font_size", 28)
+		prof.pressed.connect(func():
+			Sfx.play("ui_confirm", -3.0)
+			open_profiles.emit())
+		box.add_child(prof)
+		var dev := CheckButton.new()
+		dev.position = Vector2(500, 420)
+		dev.add_theme_font_size_override("font_size", 32)
+		dev.text = "On" if Profile.dev_mode() else "Off"
+		dev.button_pressed = Profile.dev_mode()
+		dev.scale = Vector2(1.6, 1.6)
+		dev.disabled = not Profile.has_profile()
+		dev.toggled.connect(func(on: bool):
+			dev.text = "On" if on else "Off"
+			Profile.set_dev_mode(on)
+			refresh_badge())
+		box.add_child(dev)
+		var dn := _label("All cards, unlimited Asters", 22, Color("c8b8a8"))
+		dn.position = Vector2(640, 430)
+		dn.size = Vector2(400, 50)
+		dn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		box.add_child(dn)
+	return box
+
+
+func set_fullscreen(on: bool) -> void:
+	fullscreen = on
+	_apply_window_settings()
+	_save_settings()
+
+
+func set_speed(i: int) -> void:
+	speed = i
+	speed_changed.emit(i)
+	_save_settings()
+
+
+func set_volume(v: float) -> void:
+	volume = clampf(v, 0.0, 1.0)
+	_apply_volume()
+	_save_settings()
 
 
 ## Called by game.gd once SPEEDS is known.
 func set_speeds(list: Array, current: int) -> void:
 	speeds = list
 	speed = current
-	_speed_pick.clear()
-	for sp in list:
-		_speed_pick.add_item(sp[0])
-	_speed_pick.select(current)
+
+
+func _refresh_options_box() -> void:
+	for ch in _options_holder.get_children():
+		ch.queue_free()
+	_options_holder.add_child(make_options_box(true))
+
+
+func _build_records() -> void:
+	var p := _new_page("records")
+	_records_holder = Control.new()
+	_records_holder.size = Vector2(1060, 470)
+	_records_holder.scale = Vector2(1.15, 1.15)
+	_records_holder.position = Vector2(W / 2.0 - 1060 * 1.15 / 2.0, ROW_T - 40)
+	_records_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_records_holder.set_meta("from", Vector2(0, 200))
+	p.add_child(_records_holder)
+	_text_button(p, "←  Back", Vector2(W / 2.0 - (VIS_L + VIS_R) / 2.0 * 0.8, ROW_T - 40 + 470 * 1.15 + 10), 0.8, 62, Vector2(0, 300), func(): _show_page("collection", true))
+
+
+func _refresh_records() -> void:
+	for ch in _records_holder.get_children():
+		ch.queue_free()
+	_records_holder.add_child(_dark_panel(Vector2(1060, 470)))
+	var r: Dictionary = Records.data
+	var games: int = int(r.get("games", 0))
+	var wins: int = int(r.get("wins", 0))
+	var rows := [
+		["Games played", str(games)],
+		["Games won", str(wins)],
+		["Win percentage", ("%d%%" % int(round(100.0 * wins / games))) if games > 0 else "—"],
+		["Total Power accrued", str(int(r.get("power_total", 0)))],
+		["Highest score", str(int(r.get("high_score", 0))) if games > 0 else "—"],
+		["Longest Survival run", "%d win%s" % [int(r.get("longest_survival", 0)), "" if int(r.get("longest_survival", 0)) == 1 else "s"]],
+		["Packs opened", str(int(r.get("packs_opened", 0)))],
+	]
+	for i in rows.size():
+		var l := _label(rows[i][0], 36, Color("f1dca0"))
+		l.position = Vector2(60, 20 + i * 58)
+		l.size = Vector2(560, 60)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_records_holder.add_child(l)
+		var v := _label(rows[i][1], 38, Color.WHITE)
+		v.position = Vector2(600, 20 + i * 58)
+		v.size = Vector2(400, 60)
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		v.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_records_holder.add_child(v)
+	var note := _label("Games: Player 1's games against the Computer (Single Game, Draft and Survival).", 22, Color("c8b8a8"))
+	note.position = Vector2(60, 432)
+	note.size = Vector2(940, 28)
+	_records_holder.add_child(note)
 
 
 func _build_decks() -> void:
@@ -331,7 +446,8 @@ func _build_decks() -> void:
 
 
 func _show_decks(players: String) -> void:
-	_deck_players = players
+	deck_players = players
+	decks_opened.emit(players)
 	_deck_start_single.visible = players == "single"
 	_deck_start_multi.visible = players == "multi"
 	_show_page("decks", true)
@@ -365,6 +481,53 @@ func _build_result() -> void:
 	_result.visible = false
 
 
+# --- profile badge ------------------------------------------------------------------
+
+## Top-left: the profile's portrait, name and Asters. Click it to change profile.
+func _build_badge() -> void:
+	_badge = Control.new()
+	_badge.position = Vector2(36, 30)
+	_badge.size = Vector2(620, 170)
+	_badge.mouse_filter = Control.MOUSE_FILTER_STOP
+	_badge.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_badge.tooltip_text = "Change Profile"
+	_badge.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			Sfx.play("ui_confirm", -3.0)
+			open_profiles.emit())
+	add_child(_badge)
+	refresh_badge()
+
+
+func refresh_badge() -> void:
+	if _badge == null:
+		return
+	for ch in _badge.get_children():
+		ch.queue_free()
+	_badge.visible = Profile.has_profile()
+	if not Profile.has_profile():
+		return
+	var bg := _dark_panel(Vector2(620, 170))
+	_badge.add_child(bg)
+	var pic := Profile.portrait(Profile.avatar(), 140)
+	pic.position = Vector2(15, 15)
+	_badge.add_child(pic)
+	var nm := _label(Profile.display_name(), 46, Color("f1dca0"))
+	nm.position = Vector2(175, 18)
+	nm.size = Vector2(430, 64)
+	nm.clip_text = true
+	_badge.add_child(nm)
+	var amt := Aster.amount(Aster.balance_text(), 44, Color("ffe08a"))
+	amt.alignment = BoxContainer.ALIGNMENT_BEGIN
+	amt.position = Vector2(175, 88)
+	amt.size = Vector2(430, 64)
+	_badge.add_child(amt)
+	if Profile.dev_mode():
+		var dv := _label("DEV", 24, Color("8fe3ff"))
+		dv.position = Vector2(540, 8)
+		_badge.add_child(dv)
+
+
 # --- buttons ------------------------------------------------------------------------
 
 ## One of the four title-screen images, in a holder so fly-ins and hover lifts don't fight.
@@ -383,6 +546,7 @@ func _art_button(parent: Control, file: String, pos: Vector2, from: Vector2, on_
 	b.pivot_offset = BTN / 2.0
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	holder.add_child(b)
+	b.pressed.connect(func(): Sfx.play("ui_confirm", -3.0))
 	b.pressed.connect(on_press)
 	_hover_lift(b)
 	return holder
@@ -405,6 +569,9 @@ func _text_button(parent: Control, text: String, pos: Vector2, sc: float, font: 
 	b.pivot_offset = sz / 2.0
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	holder.add_child(b)
+	var is_back := text.begins_with("←")
+	if is_back:
+		text = text.trim_prefix("←").strip_edges()
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", int(font * sc * S))
@@ -415,10 +582,29 @@ func _text_button(parent: Control, text: String, pos: Vector2, sc: float, font: 
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# The parchment itself sits inside the image's drop-shadow margin.
-	l.position = Vector2(VIS_L, VIS_T) * sc
-	l.size = Vector2(VIS_R - VIS_L, VIS_B - VIS_T) * sc
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(l)
+	# Text (and a drawn arrow for Back: the default font has no ← glyph on Windows)
+	# centred on the parchment itself.
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", int(18 * sc * S))
+	row.position = Vector2(VIS_L, VIS_T) * sc
+	row.size = Vector2(VIS_R - VIS_L, VIS_B - VIS_T) * sc
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	if is_back:
+		var arrow := TextureRect.new()
+		arrow.texture = ARROW
+		arrow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		arrow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		arrow.custom_minimum_size = Vector2(60, 40) * sc * S * font / 62.0
+		arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		arrow.modulate = INK
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(arrow)
+	l.size_flags_vertical = Control.SIZE_FILL
+	row.add_child(l)
+	b.pressed.connect(func(): Sfx.play("ui_back" if is_back else "ui_confirm", -3.0))
 	b.pressed.connect(on_press)
 	_hover_lift(b)
 	return holder
@@ -427,6 +613,7 @@ func _text_button(parent: Control, text: String, pos: Vector2, sc: float, font: 
 ## Raise and grow slightly on hover, like cards do.
 func _hover_lift(b: Control) -> void:
 	b.mouse_entered.connect(func():
+		Sfx.play("card_hover", -12.0, 1.0, 60)
 		var tw := b.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		tw.tween_property(b, "position", Vector2(0, -b.size.y * 0.07), 0.14)
 		tw.tween_property(b, "scale", Vector2(1.06, 1.06), 0.14)

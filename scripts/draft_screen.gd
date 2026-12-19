@@ -230,6 +230,7 @@ func _on_card_pressed(i: int, device: int) -> void:
 
 func _take(i: int) -> void:
 	_taken[i] = _turn
+	Sfx.play("card_select", -3.0)
 	_picks[_turn].append(_pack[i])
 	_reveal.mark(i, names[_turn], P_COLORS[_turn])
 	_refresh_stashes()

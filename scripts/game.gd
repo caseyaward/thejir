@@ -75,7 +75,7 @@ var _saved_pickers: Array = []    # per player: "No saved deck" / saved deck nam
 var _picked_random := [0, 0]      # 0 = nothing picked, else item index in the random picker
 var _picked_saved := ["", ""]     # saved deck name, "" = none
 var _lock_frames: Array = []      # per player, per picker: green rounded outline
-var _back_buttons: Array = []     # per player: "← Change deck"
+var _back_buttons: Array = []     # per player: "Change deck" (with an arrow icon)
 var _menu_msg: Label
 var _draft_lists: Array = []     # the two drafted decks, kept for rematches and saving
 var _draft_ai := false
@@ -92,6 +92,17 @@ var _glossary: Control
 var _across_mark: Panel
 var _last_target: CardInst = null   # card hit by the last Empower/Weaken
 var _acting := -1               # player making choices right now, if not the current player
+## Carried across a scene reload (pause menu "Restart match" / "Main menu").
+static var pending := {}
+var _last_lists: Array = []      # decks of the current match, for Restart
+var _pause: Control
+var _survival: Dictionary = {}   # the Survival run in progress, {} if none
+var _survival_label: Label
+var _duel := {}                  # Single Duel picks: {"deck": name, "opponent": "", a type, or "copycat:<deck>"}
+var vs_ai_pending := false       # the game being set up is against the Computer
+var _lost := 0                   # Player 1 cards the opponent Slew or Conquered this game
+var _taken := 0                  # opponent cards Player 1 Slew or Conquered this game
+var _counted := {}               # CardInst already counted in _lost / _taken
 var pad_mode := false          # 2 players: mouse = Player 1, gamepad cursor = Player 2
 var _pad: GamepadCursor
 
@@ -107,8 +118,31 @@ func _ready() -> void:
 	_build_ui()
 	_pad = GamepadCursor.new()
 	add_child(_pad)
-	_show_menu("Thejir")
-	(_menu as MainMenu).play_intro()
+	_build_survival_label()
+	var esc := preload("res://scripts/pause_listener.gd").new()
+	add_child(esc)
+	esc.escape_pressed.connect(func():
+		if (_pause and is_instance_valid(_pause)) or _can_pause():
+			_toggle_pause())
+	var resume: Dictionary = pending
+	pending = {}
+	if resume.has("lists"):
+		# Restart match: same decks and mode; Draft and Survival carry on.
+		_draft_lists = resume.get("draft_lists", [])
+		_draft_ai = resume.get("draft_ai", false)
+		_draft_pad = resume.get("draft_pad", false)
+		_survival = resume.get("survival", {})
+		_duel = resume.get("duel", {})
+		_menu.visible = false
+		_start_game.call_deferred(resume["ai"], resume["pad"], resume["lists"])
+	else:
+		_show_menu("Thejir")
+		if resume.get("skip_intro", false):
+			(_menu as MainMenu).show_page("main")
+		else:
+			(_menu as MainMenu).play_intro()
+		if not Profile.has_profile() and not OS.get_cmdline_user_args().has("--autoplay"):
+			_open_profiles.call_deferred(true)
 	var args := OS.get_cmdline_user_args()
 	if args.has("--autoplay"):
 		_autoplay = true
@@ -161,12 +195,12 @@ func _build_ui() -> void:
 			mark.size = SLOT_SIZE
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			var sb := StyleBoxFlat.new()
-			sb.bg_color = Color(1, 1, 1, 0.12)
-			sb.border_color = GOLD
-			sb.set_border_width_all(5)
 			sb.set_corner_radius_all(8)
 			mark.add_theme_stylebox_override("panel", sb)
 			mark.visible = false
+			sb.bg_color = Color(1, 1, 1, 0.12)
+			sb.border_color = GOLD
+			sb.set_border_width_all(5)
 			CardView.add_shimmer(mark, SLOT_SIZE, 0.6)
 			slot.add_child(mark)
 			slot.set_drag_forwarding(Callable(), _slot_can_drop.bind(p, s), _slot_drop.bind(p, s))
@@ -249,7 +283,14 @@ func _build_ui() -> void:
 	_skip_btn.visible = false
 	add_child(_skip_btn)
 	var new_btn := _button("New game", Vector2(2205, 595), Vector2(200, 56))
-	new_btn.pressed.connect(func(): if not busy: _show_menu("New game"))
+	new_btn.pressed.connect(func():
+		if busy:
+			return
+		if not _survival.is_empty():
+			Records.record_survival(int(_survival["wins"]))
+			_survival = {}
+			_survival_label.get_parent().visible = false
+		_show_menu("New game"))
 	add_child(new_btn)
 
 	_hand_title = _label("", 26, Color("f7ecd8"))
@@ -281,11 +322,21 @@ func _build_menu() -> void:
 	_menu = mm
 	mm.set_speeds(SPEEDS, _speed)
 	mm.speed_changed.connect(func(i: int): _speed = i)
-	mm.start_single_game.connect(func(ai: bool, pad: bool): _start_game(ai, pad))
+	mm.start_single_game.connect(func(ai: bool, pad: bool):
+		_duel = {}
+		_start_game(ai, pad))
+	mm.open_duel.connect(_open_duel)
 	mm.open_draft.connect(_open_draft)
 	mm.open_builder.connect(_open_builder)
-	mm.open_packs.connect(_open_packs)
+	mm.open_shop.connect(_open_shop)
+	mm.open_profiles.connect(func(): _open_profiles(false))
+	mm.decks_opened.connect(func(_pl): _refresh_deck_pickers())
+	Profile.changed.connect(func():
+		_picked_saved = ["", ""]
+		_refresh_deck_pickers()
+		mm.refresh_badge())
 	mm.open_how_to_play.connect(_open_how_to_play)
+	mm.open_survival.connect(_open_survival)
 	# Deck pickers for "Single Game" (laid out from y 460; the menu shifts the box down).
 	var box: Control = mm.deck_box
 	for p in 2:
@@ -323,8 +374,10 @@ func _build_menu() -> void:
 		_random_pickers.append(pickers[0])
 		_saved_pickers.append(pickers[1])
 		_lock_frames.append(frames)
-		var back := _button("←  Change deck", Vector2(x, 672), Vector2(600, 56))
+		var back := _button("Change deck", Vector2(x, 672), Vector2(600, 56))
 		back.add_theme_font_size_override("font_size", 26)
+		back.icon = preload("res://assets/menu/arrow_left.png")
+		back.add_theme_constant_override("icon_max_width", 30)
 		var bp: int = p
 		back.pressed.connect(func(): _unlock_deck(bp))
 		box.add_child(back)
@@ -421,8 +474,11 @@ func _show_menu(_title: String = "", page := "main") -> void:
 ## Fills the two deck pickers. Each starts on a "Choose..." line; picking a real
 ## deck locks it in (green outline, other picker greyed) until "Change deck".
 func _refresh_deck_pickers() -> void:
-	var names := DeckStore.names()
+	var single := _single_player_decks()
 	for p in 2:
+		# Single Game: Player 1 plays one of their own saved decks (legal, cards owned).
+		var own_only: bool = single and p == 0
+		var names: Array = DeckStore.playable_names() if own_only else DeckStore.names()
 		var r: OptionButton = _random_pickers[p]
 		r.clear()
 		r.add_item("Choose a random deck...")
@@ -431,7 +487,12 @@ func _refresh_deck_pickers() -> void:
 			r.add_item("Random %s deck" % t)
 		var sv: OptionButton = _saved_pickers[p]
 		sv.clear()
-		sv.add_item("Choose a saved deck..." if not names.is_empty() else "No saved decks yet")
+		if own_only:
+			sv.add_item("Choose one of your decks..." if not names.is_empty() else "No playable decks: build one in Deck Builder")
+			if _picked_random[p] > 0:
+				_picked_random[p] = 0
+		else:
+			sv.add_item("Choose a saved deck..." if not names.is_empty() else "No saved decks yet")
 		for n in names:
 			sv.add_item("Saved: %s" % n)
 		if _picked_saved[p] != "" and not names.has(_picked_saved[p]):
@@ -441,10 +502,24 @@ func _refresh_deck_pickers() -> void:
 		r.select(clampi(_picked_random[p], 0, r.item_count - 1))
 		sv.select(names.find(_picked_saved[p]) + 1 if _picked_saved[p] != "" else 0)
 		_apply_lock(p)
+		if own_only:
+			r.clear()
+			r.add_item("Random decks: Multiplayer only")
+			r.disabled = true
+			r.modulate = Color(1, 1, 1, 0.35)
+			r.tooltip_text = "In Single Game you play one of your own decks. Build them in Collection > Deck Builder."
+
+
+## True when the deck page is set up for Single Game against the Computer.
+func _single_player_decks() -> bool:
+	return (_menu as MainMenu).deck_players == "single" and Profile.has_profile()
 
 
 func _on_deck_picked(p: int, row: int, i: int) -> void:
 	if i <= 0:
+		# Picking the "Choose..." line on the locked dropdown unlocks it.
+		if (row == 0 and _picked_random[p] > 0) or (row == 1 and _picked_saved[p] != ""):
+			_unlock_deck(p)
 		return
 	if row == 0:
 		_picked_random[p] = i
@@ -474,11 +549,14 @@ func _apply_lock(p: int) -> void:
 	var opts := [_random_pickers[p], _saved_pickers[p]]
 	for row in 2:
 		var o: OptionButton = opts[row]
-		o.disabled = chosen != -1
+		o.disabled = chosen != -1 and chosen != row   # the locked-in one stays clickable to change it
 		o.modulate = Color(1, 1, 1, 0.35) if chosen != -1 and chosen != row else Color.WHITE
 		(_lock_frames[p][row] as Panel).visible = chosen == row
 	if chosen == -1 and (_saved_pickers[p] as OptionButton).item_count <= 1:
 		(_saved_pickers[p] as OptionButton).disabled = true
+	if p == 0 and _single_player_decks():
+		(_random_pickers[0] as OptionButton).disabled = true
+		(_random_pickers[0] as OptionButton).modulate = Color(1, 1, 1, 0.35)
 	var back: Button = _back_buttons[p]
 	back.disabled = chosen == -1
 	back.modulate = Color.WHITE if chosen != -1 else Color(1, 1, 1, 0.35)
@@ -487,10 +565,21 @@ func _apply_lock(p: int) -> void:
 ## Card list for a player's chosen deck, or [] with a message if it can't be used.
 ## With nothing locked in, the player gets a fully random deck.
 func _deck_for(p: int) -> Array:
+	if p == 0 and vs_ai_pending and _single_player_decks() and not _autoplay:
+		if _picked_saved[0] == "":
+			Sfx.play("ui_error")
+			_menu_msg.text = "Choose one of your saved decks for Player 1 (build one in Collection > Deck Builder)."
+			return []
+		var own := DeckStore.ownership_problems(DeckStore.get_deck(_picked_saved[0]))
+		if not own.is_empty():
+			Sfx.play("ui_error")
+			_menu_msg.text = "\"%s\" uses cards you don't own: %s" % [_picked_saved[0], own[0]]
+			return []
 	if _picked_saved[p] != "":
 		var d := DeckStore.get_deck(_picked_saved[p])
 		var probs := DeckStore.problems(d)
 		if not probs.is_empty():
+			Sfx.play("ui_error")
 			_menu_msg.text = "\"%s\" isn't a legal deck yet: %s Fix it in the Deck Builder." % [_picked_saved[p], probs[0]]
 			return []
 		return DeckStore.to_card_list(d)
@@ -626,16 +715,69 @@ func _build_glossary() -> void:
 	panel.add_child(close)
 
 
-func _open_packs() -> void:
+func _open_shop() -> void:
 	_menu.visible = false
-	var s := PackScreen.new()
+	var s := ShopScreen.new()
 	add_child(s)
+	move_child(s, _pad.get_index())
 	s.closed.connect(func():
 		s.queue_free()
 		_show_menu("", "collection"))
 
 
+## Profile creation (first launch) or Change Profile from Options.
+func _open_profiles(first: bool) -> void:
+	var ps := ProfileScreen.new()
+	ps.first_launch = first
+	ps.z_index = 60
+	add_child(ps)
+	move_child(ps, _pad.get_index())
+	_menu.visible = false
+	ps.closed.connect(func():
+		ps.queue_free()
+		_show_menu("", "main" if first else "options"))
+
+
+## Single Player > Single Game: your deck on the left, an opponent from the grid on the right.
+func _open_duel() -> void:
+	_menu.visible = false
+	var ds := DuelSelect.new()
+	add_child(ds)
+	move_child(ds, _pad.get_index())
+	ds.closed.connect(func():
+		ds.queue_free()
+		_show_menu("", "single"))
+	ds.start.connect(func(deck_name: String, opp: String):
+		ds.queue_free()
+		_duel = {"deck": deck_name, "opponent": opp}
+		if not _start_duel():
+			_open_duel())
+
+
+## Starts (or restarts, for Play again) a Single Duel from _duel. False if it can't.
+func _start_duel() -> bool:
+	_draft_lists = []
+	_survival = {}
+	var d := DeckStore.get_deck(str(_duel.get("deck", "")))
+	if d.is_empty() or not DeckStore.problems(d).is_empty() or not DeckStore.ownership_problems(d).is_empty():
+		return false
+	var opp_key: String = _duel.get("opponent", "")
+	var opp: Array
+	if opp_key.begins_with("copycat:"):
+		var od := DeckStore.get_deck(opp_key.substr(8))
+		if od.is_empty() or not DeckStore.problems(od).is_empty():
+			return false
+		opp = DeckStore.to_card_list(od)
+	elif opp_key == "":
+		opp = CardDB.build_random_deck(DECK_SIZE, true)
+	else:
+		opp = DeckStore.to_card_list(DeckStore.random_deck(opp_key, DeckStore.RANDOM_SIZE, true))
+	_start_game(true, false, [DeckStore.to_card_list(d), opp])
+	return true
+
+
 func _open_draft(players: String = "all") -> void:
+	_duel = {}
 	_menu.visible = false
 	var d := DraftScreen.new()
 	d.players = players
@@ -665,17 +807,28 @@ func _open_builder() -> void:
 func _start_game(ai: bool, pad := false, given: Array = []) -> void:
 	_menu_msg.text = ""
 	if given.is_empty() and pad and not _pad.pad_connected() and not OS.get_cmdline_user_args().has("--fakepad"):
+		Sfx.play("ui_error")
 		_menu_msg.text = "No gamepad found. Connect one, then try again."
 		return
+	vs_ai_pending = ai
 	var lists := given if not given.is_empty() else [_deck_for(0), _deck_for(1)]
 	if lists[0].is_empty() or lists[1].is_empty():
 		return
 	_menu.visible = false
 	(_menu as MainMenu).set_result("", "")
+	_last_lists = [lists[0].duplicate(), lists[1].duplicate()]
+	_survival_label.get_parent().visible = not _survival.is_empty()
+	if not _survival.is_empty():
+		_survival_label.text = "Survival  ·  Wins %d  ·  Bounty %s %s" % [int(_survival["wins"]), Profile.fmt(int(_survival.get("bounty", 0))), SurvivalScreen.mult_text(float(_survival.get("mult", 1.0)))]
 	vs_ai = ai
 	pad_mode = pad
 	_pad.set_active(pad)
-	player_names = ["Player 1", "Computer" if ai else "Player 2"]
+	player_names = [Profile.display_name() if ai and Profile.has_profile() else "Player 1", "Computer" if ai else "Player 2"]
+	_lost = 0
+	_taken = 0
+	_counted = {}
+	if ai and not _autoplay:
+		Profile.rotate_shop()     # new Shop stock every single player game
 	for p in 2:
 		for c in board[p]:
 			if c and c.view:
@@ -692,6 +845,7 @@ func _start_game(ai: bool, pad := false, given: Array = []) -> void:
 	turns_this_round = 0
 	selected = null
 	game_over = false
+	Sfx.play("card_shuffle")
 	for p in 2:
 		_draw_cards(p, START_HAND, false)
 	var r0 := randi_range(1, 20)
@@ -770,13 +924,517 @@ func _end_game(reason: String) -> void:
 	_say("[b]Game over.[/b] %s %s %d, %s %d. %s" % [reason, player_names[0], s0, player_names[1], s1, result])
 	_set_prompt(result)
 	(_menu as MainMenu).set_result(result, "%s  ·  %s %d  –  %s %d" % [reason, player_names[0], s0, player_names[1], s1])
-	await get_tree().create_timer(1.2).timeout
-	if not _draft_lists.is_empty():
-		_show_draft_end(result, "%s  ·  %s %d  –  %s %d" % [reason, player_names[0], s0, player_names[1], s1])
+	if vs_ai and not _autoplay:
+		Records.record_game(s0 > s1, s0)
+	var reward := {}
+	if vs_ai and s0 > s1:
+		reward = Rewards.evaluate(s0, s1, mini(round_num, MAX_ROUNDS), _lost, _taken)
+		if _autoplay:
+			print("RANK %s score %.2f  %d-%d  rounds %d lost %d taken %d  asters %d" % [reward["rank"], reward["score"], s0, s1, reward["rounds"], _lost, _taken, reward["asters"]])
+		elif not _survival.is_empty():
+			# Survival: Asters go into the run's bounty; the multiplier grows with each win.
+			_survival["bounty"] = int(_survival.get("bounty", 0)) + int(reward["asters"])
+			_survival["mult"] = snappedf(float(_survival.get("mult", 1.0)) + Rewards.MULT_STEP[reward["rank"]], 0.01)
+			reward["survival"] = true
+		else:
+			Profile.add_asters(int(reward["asters"]))
+			var card := Rewards.card_from_deck(_last_lists[1], reward["rank"])
+			Profile.add_card(card)
+			reward["card"] = card
+	await get_tree().create_timer(0.8, false).timeout
+	var action := "menu"
+	if not _autoplay:
+		action = await _show_victory(result, s0, s1, reason, s0 == s1, reward)
+	if not _survival.is_empty():
+		_survival_label.get_parent().visible = false
+		if s0 > s1:
+			_survival["wins"] = int(_survival["wins"]) + 1
+			_survival["phase"] = "reward"
+		else:
+			Records.record_survival(int(_survival["wins"]))
+			_survival["phase"] = "over"
+		_show_survival()
+	elif not _draft_lists.is_empty():
+		match action:
+			"again":
+				_start_game(_draft_ai, _draft_pad, [_draft_lists[0].duplicate(), _draft_lists[1].duplicate()])
+			"save":
+				_show_draft_end(result, "%s  ·  %s %d  –  %s %d" % [reason, player_names[0], s0, player_names[1], s1])
+			_:
+				_draft_lists = []
+				_show_menu()
+	elif action == "again" and not _duel.is_empty():
+		if not _start_duel():
+			_open_duel()
+	elif action == "again":
+		_start_game(vs_ai, pad_mode)
+		if game_over:      # the deck picks no longer work: back to the deck screen
+			var why := _menu_msg.text
+			_show_menu("", "decks")
+			_menu_msg.text = why
 	else:
 		_show_menu()
 	if _autoplay and not OS.get_cmdline_user_args().has("--keep"):
 		get_tree().quit()
+
+
+# --- pause menu ----------------------------------------------------------------------
+
+func _can_pause() -> bool:
+	return not game_over and not _menu.visible and not _autoplay and _draft_panel == null
+
+
+func _toggle_pause() -> void:
+	if _pause and is_instance_valid(_pause):
+		_close_pause()
+	else:
+		_open_pause()
+
+
+func _open_pause() -> void:
+	Sfx.play("ui_confirm", -4.0)
+	get_tree().paused = true
+	_pause = ColorRect.new()
+	(_pause as ColorRect).color = Color(0, 0, 0, 0.72)
+	_pause.size = Vector2(2660, 1470)
+	_pause.z_index = 80
+	_pause.process_mode = Node.PROCESS_MODE_ALWAYS
+	_pause.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_pause)
+	var t := _label("Paused", 110, Color("f1dca0"))
+	t.position = Vector2(0, 230)
+	t.size = Vector2(2660, 150)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause.add_child(t)
+	var col := Control.new()
+	col.size = Vector2(2660, 1470)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause.add_child(col)
+	var items := [["Resume", _close_pause], ["Options", _pause_options], ["Restart match", _restart_match], ["Main menu", _quit_to_menu]]
+	if not _survival.is_empty():
+		items.insert(3, ["Suspend run", _suspend_survival_match])
+	for i in items.size():
+		var b := _button(items[i][0], Vector2(1030, 470 + i * 130), Vector2(600, 105))
+		b.add_theme_font_size_override("font_size", 40)
+		b.pressed.connect(items[i][1])
+		col.add_child(b)
+	if not _survival.is_empty():
+		var note := _label("Suspend run saves it (this match restarts when you return). Main menu ends the run and pays out its bounty.", 30, Color("e0d0c0"))
+		note.position = Vector2(0, 1140)
+		note.size = Vector2(2660, 50)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(note)
+
+
+func _close_pause() -> void:
+	if _pause and is_instance_valid(_pause):
+		_pause.queue_free()
+	_pause = null
+	get_tree().paused = false
+
+
+func _pause_options() -> void:
+	Sfx.play("ui_confirm", -4.0)
+	var col: Control = _pause.get_child(1)
+	col.visible = false
+	var opts := Control.new()
+	opts.size = Vector2(2660, 1470)
+	opts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause.add_child(opts)
+	var box: Control = (_menu as MainMenu).make_options_box()
+	box.scale = Vector2(1.15, 1.15)
+	box.position = Vector2(1330 - 1060 * 1.15 / 2.0, 470)
+	opts.add_child(box)
+	var back := _button("Back", Vector2(1030, 900), Vector2(600, 105))
+	back.add_theme_font_size_override("font_size", 40)
+	back.icon = preload("res://assets/menu/arrow_left.png")
+	back.add_theme_constant_override("icon_max_width", 40)
+	back.pressed.connect(func():
+		Sfx.play("ui_back", -4.0)
+		opts.queue_free()
+		col.visible = true)
+	opts.add_child(back)
+
+
+## Reloads the scene (stopping everything mid-turn) and starts the same match again.
+func _restart_match() -> void:
+	pending = {"lists": _last_lists, "ai": vs_ai, "pad": pad_mode,
+		"draft_lists": _draft_lists, "draft_ai": _draft_ai, "draft_pad": _draft_pad, "survival": _survival, "duel": _duel}
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+## Saves the Survival run during a match; on return this match starts over with the same decks.
+func _suspend_survival_match() -> void:
+	_survival["phase"] = "match"
+	SurvivalScreen.save_run(_survival, [], _last_lists[1])
+	_survival = {}
+	pending = {"skip_intro": true}
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _quit_to_menu() -> void:
+	if not _survival.is_empty():
+		Records.record_survival(int(_survival["wins"]))
+		SurvivalScreen.claim(_survival)     # the run ends: its bounty and cards are paid
+	pending = {"skip_intro": true}
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+# --- survival ------------------------------------------------------------------------
+
+func _open_survival() -> void:
+	_draft_lists = []
+	_duel = {}
+	if SurvivalScreen.has_saved():
+		_ask_resume_survival()
+		return
+	_survival = SurvivalScreen.new_run()
+	_show_survival()
+
+
+## A suspended run exists: continue it, or end it and start fresh.
+func _ask_resume_survival() -> void:
+	var saved := SurvivalScreen.load_saved()
+	var root := ColorRect.new()
+	root.color = Color(0, 0, 0, 0.75)
+	root.size = Vector2(2660, 1470)
+	root.z_index = 65
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(root)
+	move_child(root, _pad.get_index())
+	var panel := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.04, 0.05, 0.98)
+	sb.border_color = GOLD
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(18)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.size = Vector2(1200, 560)
+	panel.position = (Vector2(2660, 1470) - panel.size) / 2.0
+	root.add_child(panel)
+	var t := _label("You have a suspended Survival run", 54, Color("f1dca0"))
+	t.size = Vector2(1200, 90)
+	t.position = Vector2(0, 40)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(t)
+	var wins: int = int(saved.get("wins", 0))
+	var info := _label("%d win%s  ·  %d-card deck  ·  Skips %d  ·  Removes %d  ·  Swaps %d" % [wins, "" if wins == 1 else "s", (saved.get("deck", []) as Array).size(), int(saved.get("skip", 0)), int(saved.get("remove", 0)), int(saved.get("swap", 0))], 32, Color.WHITE)
+	if saved.has("opponent"):
+		info.text += "\nSuspended during match %d, which starts over when you continue." % (wins + 1)
+	info.size = Vector2(1200, 100)
+	info.position = Vector2(0, 150)
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(info)
+	var cont := _button("Continue run", Vector2(300, 262), Vector2(600, 90))
+	cont.add_theme_font_size_override("font_size", 36)
+	cont.pressed.connect(func():
+		root.queue_free()
+		SurvivalScreen.clear_saved()
+		_survival = saved
+		if saved.has("opponent"):
+			var opp: Array = saved["opponent"]
+			saved.erase("opponent")
+			_start_game(true, false, [(saved["deck"] as Array).duplicate(), opp])
+		else:
+			_show_survival())
+	panel.add_child(cont)
+	var fresh := _button("End it and start a new run", Vector2(300, 355), Vector2(600, 80))
+	fresh.add_theme_font_size_override("font_size", 30)
+	fresh.add_theme_color_override("font_color", Color("ffb3a0"))
+	fresh.pressed.connect(func():
+		root.queue_free()
+		Records.record_survival(wins)
+		SurvivalScreen.claim(saved)
+		SurvivalScreen.clear_saved()
+		_survival = SurvivalScreen.new_run()
+		_show_survival())
+	panel.add_child(fresh)
+	var back := _button("Back", Vector2(450, 455), Vector2(300, 70))
+	back.icon = preload("res://assets/menu/arrow_left.png")
+	back.add_theme_constant_override("icon_max_width", 30)
+	back.pressed.connect(func():
+		root.queue_free()
+		_show_menu("", "single"))
+	panel.add_child(back)
+
+
+func _show_survival() -> void:
+	_menu.visible = false
+	var sv := SurvivalScreen.new()
+	sv.run = _survival
+	sv.z_index = 55
+	add_child(sv)
+	move_child(sv, _pad.get_index())
+	sv.start_match.connect(func(deck: Array):
+		sv.queue_free()
+		var opp: Array = DeckStore.to_card_list(DeckStore.random_deck("", deck.size(), true))   # random cards of any type
+		_start_game(true, false, [deck, opp]))
+	sv.finished.connect(func():
+		sv.queue_free()
+		_survival = {}
+		_show_menu("", "single"))
+
+
+func _build_survival_label() -> void:
+	var box := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.04, 0.05, 0.9)
+	sb.border_color = GOLD
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	box.add_theme_stylebox_override("panel", sb)
+	box.position = Vector2(1880, 1370)
+	box.size = Vector2(750, 80)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.visible = false
+	add_child(box)
+	move_child(box, _menu.get_index())
+	_survival_label = _label("", 34, GOLD)
+	_survival_label.size = box.size
+	_survival_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_survival_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	box.add_child(_survival_label)
+
+
+## Full-screen result with a fanfare. A win against the Computer also shows its rank,
+## the Asters won and the card taken from the Computer's deck (or, in Survival, what went
+## into the run's bounty). Returns the button pressed: "again", "menu", "save" or "continue".
+func _show_victory(result: String, s0: int, s1: int, reason: String, tie: bool, reward: Dictionary = {}) -> String:
+	var root := ColorRect.new()
+	root.color = Color(0.02, 0.01, 0.02, 0.0)
+	root.size = Vector2(2660, 1470)
+	root.z_index = 70
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(root)
+	move_child(root, _pad.get_index())
+	var panel_size := Vector2(2300, 1250)
+	var panel := Control.new()
+	panel.size = panel_size
+	panel.position = (Vector2(2660, 1470) - panel_size) / 2.0
+	panel.pivot_offset = panel_size / 2.0
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(panel)
+	var bg := Panel.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.05, 0.06, 0.96)
+	sb.set_corner_radius_all(40)
+	bg.add_theme_stylebox_override("panel", sb)
+	bg.size = panel_size
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(bg)
+	var lost := not tie and vs_ai and s1 > s0
+	# Legendary rarity seal from the FX pack around the whole announcement.
+	var seal_rarity := "Very Rare" if tie else ("Rare" if lost else "Legendary")
+	var seal := Fx.ring("card_rarity_glow", panel_size, Fx.rarity_params(seal_rarity).merged({"border_width": 0.02, "glow_pad": 0.04, "intensity": 0.85}, true))
+	panel.add_child(seal)
+	var has_reward := not reward.is_empty()
+	var title := _label(result.to_upper(), 200 if has_reward else 230, Color("ffd34d") if not tie else Color("e0c8ff"))
+	if lost:
+		title.add_theme_color_override("font_color", Color("ff9a8a"))
+	title.add_theme_constant_override("outline_size", 30)
+	title.size = Vector2(panel_size.x, 280)
+	title.position = Vector2(0, 70 if has_reward else 200)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.pivot_offset = title.size / 2.0
+	panel.add_child(title)
+	var score := _label("%s  %d     –     %d  %s" % [player_names[0], s0, s1, player_names[1]], 72 if has_reward else 84, Color.WHITE)
+	score.size = Vector2(panel_size.x, 110)
+	score.position = Vector2(0, 340 if has_reward else 520)
+	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(score)
+	var why := _label(reason, 38 if has_reward else 44, Color("e0d0c0"))
+	why.size = Vector2(panel_size.x, 70)
+	why.position = Vector2(0, 445 if has_reward else 650)
+	why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(why)
+
+	var pops: Array = []           # reward pieces that pop in one after another
+	if has_reward:
+		pops = _victory_rewards(panel, reward)
+
+	# Buttons
+	var buttons: Array = [["Play again", "again"], ["Main menu", "menu"]]
+	if not _survival.is_empty():
+		buttons = [["Continue", "continue"]]
+	elif not _draft_lists.is_empty():
+		buttons = [["Play again", "again"], ["Save drafted decks", "save"], ["Main menu", "menu"]]
+	var choice := [""]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 40)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.size = Vector2(panel_size.x, 110)
+	row.position = Vector2(0, 1080 if has_reward else 860)
+	row.modulate.a = 0.0
+	panel.add_child(row)
+	for bt in buttons:
+		var b := Button.new()
+		b.text = bt[0]
+		b.custom_minimum_size = Vector2(520, 110)
+		b.add_theme_font_size_override("font_size", 44)
+		var key: String = bt[1]
+		b.pressed.connect(func(): choice[0] = key)
+		row.add_child(b)
+
+	Sfx.play("rarity_reveal_epic" if tie else ("debuff_apply" if lost else "rarity_reveal_legendary"), 0.0, 1.0, 0)
+	if not tie and not lost:
+		get_tree().create_timer(0.35).timeout.connect(func(): Sfx.play("crit_hit_ui", -5.0, 1.0, 0))
+	panel.scale = Vector2(0.6, 0.6)
+	panel.modulate.a = 0.0
+	title.scale = Vector2(0.4, 0.4)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(root, "color:a", 0.85, 0.3)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.3)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(title, "scale", Vector2.ONE, 0.6).set_delay(0.15).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var t0 := 0.9
+	for item in pops:
+		var node: CanvasItem = item[0]
+		var snd: String = item[1]
+		node.modulate.a = 0.0
+		get_tree().create_timer(t0).timeout.connect(func():
+			Sfx.play(snd, -3.0, 1.0, 0)
+			var c := node as Control
+			c.pivot_offset = c.size / 2.0
+			c.scale = Vector2(1.6, 1.6)
+			var t2 := c.create_tween().set_parallel(true)
+			t2.tween_property(c, "modulate:a", 1.0, 0.2)
+			t2.tween_property(c, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+		t0 += 0.55
+	tw.tween_property(row, "modulate:a", 1.0, 0.35).set_delay(t0)
+	while choice[0] == "":
+		await get_tree().process_frame
+	Sfx.play("ui_confirm", -3.0)
+	var out := create_tween()
+	out.tween_property(root, "modulate:a", 0.0, 0.25)
+	await out.finished
+	root.queue_free()
+	return choice[0]
+
+
+## The rank, Asters and card (or Survival bounty) shown on the win screen.
+## Returns [[node, sound], ...] in the order they pop in.
+func _victory_rewards(panel: Control, reward: Dictionary) -> Array:
+	var rank: String = reward["rank"]
+	var rc: Color = Rewards.RANK_COLORS[rank]
+	var pops: Array = []
+	var survival: bool = reward.get("survival", false)
+	var cols := [560.0, 1150.0, 1740.0]
+	# Rank: a big letter in a ring
+	var rank_box := Control.new()
+	rank_box.size = Vector2(420, 520)
+	rank_box.position = Vector2(cols[0] - 210, 540)
+	rank_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(rank_box)
+	var cap := _label("RANK", 40, Color("e0d0c0"))
+	cap.size = Vector2(420, 60)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rank_box.add_child(cap)
+	var disc := Panel.new()
+	var dsb := StyleBoxFlat.new()
+	dsb.bg_color = Color(0.05, 0.03, 0.04, 0.95)
+	dsb.border_color = rc
+	dsb.set_border_width_all(10)
+	dsb.set_corner_radius_all(170)
+	disc.add_theme_stylebox_override("panel", dsb)
+	disc.size = Vector2(340, 340)
+	disc.position = Vector2(40, 75)
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rank_box.add_child(disc)
+	if rank == "S":
+		# A gentle golden pulse on the S
+		disc.pivot_offset = disc.size / 2.0
+		var pulse := disc.create_tween().set_loops()
+		pulse.tween_property(disc, "scale", Vector2(1.06, 1.06), 0.6).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(disc, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
+	var letter := _label(rank, 250, rc)
+	letter.add_theme_constant_override("outline_size", 24)
+	letter.size = disc.size
+	letter.position = Vector2(0, -12)
+	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	disc.add_child(letter)
+	pops.append([rank_box, "crit_hit_ui" if rank in ["A", "S"] else "multiplier_tick"])
+	# Asters
+	var aster_box := Control.new()
+	aster_box.size = Vector2(520, 520)
+	aster_box.position = Vector2(cols[1] - 260, 540)
+	aster_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(aster_box)
+	var acap := _label("ASTERS" if not survival else "ADDED TO BOUNTY", 40, Color("e0d0c0"))
+	acap.size = Vector2(520, 60)
+	acap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aster_box.add_child(acap)
+	var amt := Aster.amount("+%d" % int(reward["asters"]), 120, Color("ffe08a"))
+	amt.size = Vector2(520, 200)
+	amt.position = Vector2(0, 130)
+	aster_box.add_child(amt)
+	var note := _label("", 34, Color.WHITE)
+	note.size = Vector2(520, 120)
+	note.position = Vector2(0, 340)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if survival:
+		note.text = "Win multiplier now x%s" % _mult_text(float(_survival.get("mult", 1.0)))
+	else:
+		note.text = "You have %s" % Aster.balance_text()
+	aster_box.add_child(note)
+	pops.append([aster_box, "multiplier_tick"])
+	# Card won, or the run's bounty so far
+	var third := Control.new()
+	third.size = Vector2(520, 540)
+	third.position = Vector2(cols[2] - 260, 530)
+	third.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(third)
+	if survival:
+		var bcap := _label("TOTAL BOUNTY", 40, Color("e0d0c0"))
+		bcap.size = Vector2(520, 60)
+		bcap.position = Vector2(0, 10)
+		bcap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		third.add_child(bcap)
+		var bounty: int = int(_survival.get("bounty", 0))
+		var mult: float = float(_survival.get("mult", 1.0))
+		var bamt := Aster.amount(Profile.fmt(bounty), 96, Color("ffe08a"))
+		bamt.size = Vector2(520, 170)
+		bamt.position = Vector2(0, 140)
+		third.add_child(bamt)
+		var bnote := _label("x%s at the end of the run = %s Asters,\nplus cards for every 2, 3, 5 and 10 wins." % [_mult_text(mult), Profile.fmt(int(round(bounty * mult)))], 30, Color.WHITE)
+		bnote.size = Vector2(560, 140)
+		bnote.position = Vector2(-20, 340)
+		bnote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		bnote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		third.add_child(bnote)
+		pops.append([third, "buff_apply"])
+	elif reward.has("card"):
+		var card: Dictionary = reward["card"]
+		var ccap := _label("CARD WON", 40, Color("e0d0c0"))
+		ccap.size = Vector2(520, 60)
+		ccap.position = Vector2(0, 10)
+		ccap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		third.add_child(ccap)
+		var cv := CardView.new()
+		cv.setup(card)
+		cv.fit_to(Rect2(260 - 140, 70, 280, 392))
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		third.add_child(cv)
+		if card["rarity"] != "Common":
+			var ring := Fx.ring("card_rarity_glow", cv.size, Fx.rarity_params(card["rarity"]))
+			cv.add_child(ring)
+		var cn := _label("%s  (%s)" % [card["name"], card["rarity"]], 28, Color.WHITE)
+		cn.size = Vector2(620, 44)
+		cn.position = Vector2(-50, 470)
+		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cn.clip_text = true
+		third.add_child(cn)
+		var snd := {"Common": "rarity_reveal_common", "Uncommon": "rarity_reveal_uncommon", "Rare": "rarity_reveal_rare"}
+		pops.append([third, snd.get(card["rarity"], "rarity_reveal_rare")])
+	return pops
+
+
+static func _mult_text(m: float) -> String:
+	return ("%.1f" % m) if absf(m * 10.0 - round(m * 10.0)) < 0.001 else ("%.2f" % m)
 
 
 func _draw_cards(p: int, n: int, announce := true) -> void:
@@ -786,6 +1444,8 @@ func _draw_cards(p: int, n: int, announce := true) -> void:
 			break
 		hands[p].append(decks[p].pop_back())
 		got += 1
+	if got > 0 and not _autoplay:
+		Sfx.play("card_draw" if announce else "card_deal", -3.0)
 	if announce and got > 0 and n > 1:
 		_say("%s draws %d." % [player_names[p], got])
 
@@ -874,6 +1534,7 @@ func _place(card: CardInst, p: int, s: int) -> void:
 	card.slot = s
 	card.conquered = false
 	board[p][s] = card
+	Sfx.play("card_play", -2.0)
 	if card.view == null:
 		var v := CardView.new()
 		v.inst = card
@@ -1256,6 +1917,12 @@ func _change_power(c: CardInst, delta: int, why: String) -> void:
 	if c.conquered or not (c.on_table() or c.dying):
 		return
 	var before := c.power()
+	# Power stays between -99 and 99: anything past the limit is lost.
+	var allowed := clampi(before + delta, CardInst.MIN_POWER, CardInst.MAX_POWER) - before
+	if allowed == 0 and delta != 0:
+		_say("%s: %s is already at the Power limit (%d)." % [why, c.card_name(), before])
+		return
+	delta = allowed
 	c.counters += delta
 	if delta > 0:
 		c.plus += delta
@@ -1269,11 +1936,12 @@ func _change_power(c: CardInst, delta: int, why: String) -> void:
 			c.view.fx_empower()
 		elif delta < 0:
 			c.view.fx_weaken()
-	_say("%s: %s %d → %d." % [why, c.card_name(), before, after])
+	_say("%s: %s %d to %d." % [why, c.card_name(), before, after])
 	_refresh_scores()
 
 
 func _slay(c: CardInst, by: CardInst) -> void:
+	_count_loss(c, by)
 	var p := c.owner
 	board[p][c.slot] = null
 	c.last_slot = c.slot
@@ -1296,10 +1964,10 @@ func _slay(c: CardInst, by: CardInst) -> void:
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.set_highlight(null)
 		v.set_protected(false)
-		await v.blink_red(3)
-		await v.fly_to(Rect2(DISCARD_POS[p], SLOT_SIZE), 0.4)
+		await v.dissolve()
 		v.queue_free()
 	discards[p].append(c)
+	Sfx.play("card_discard", -4.0)
 	if by == c:
 		_say("[b]%s[/b] Slays itself." % c.card_name())
 	else:
@@ -1315,7 +1983,19 @@ func _slay(c: CardInst, by: CardInst) -> void:
 	c.minus = 0
 
 
+## For win ranks: a card Slain or Conquered by the other player's card.
+func _count_loss(c: CardInst, by: CardInst) -> void:
+	if by == null or by.owner == c.owner or _counted.has(c):
+		return
+	_counted[c] = true
+	if c.owner == 0:
+		_lost += 1
+	else:
+		_taken += 1
+
+
 func _conquer(c: CardInst, by: CardInst) -> void:
+	_count_loss(c, by)
 	c.conquered = true
 	if c.view:
 		await c.view.flip_to(true)
@@ -1530,9 +2210,11 @@ func _on_card_clicked(v: CardView) -> void:
 			_set_prompt("Pick a card from your hand, then a glowing slot.")
 		elif _legal_slots(current, c).is_empty():
 			selected = null
+			Sfx.play("ui_error", -6.0)
 			_set_prompt("%s can't be played right now (Restriction)." % c.card_name())
 		else:
 			selected = c
+			Sfx.play("card_select", -4.0)
 			_set_prompt("Now click a glowing slot to play %s." % c.card_name())
 		_refresh()
 
@@ -1576,9 +2258,7 @@ func _show_across(p: int, s: int) -> void:
 	if _across_mark == null:
 		_across_mark = Panel.new()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1, 0.35, 0.29, 0.22)
-		sb.border_color = Color("ff5a4a")
-		sb.set_border_width_all(8)
+		sb.bg_color = Color(1, 0.35, 0.29, 0.16)
 		sb.set_corner_radius_all(10)
 		_across_mark.add_theme_stylebox_override("panel", sb)
 		_across_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1588,7 +2268,9 @@ func _show_across(p: int, s: int) -> void:
 		l.size = Vector2(SLOT_SIZE.x + 16, 40)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_across_mark.add_child(l)
-		CardView.add_shimmer(_across_mark, SLOT_SIZE + Vector2(16, 16))
+		var ring := Fx.ring("card_select_glow", SLOT_SIZE + Vector2(16, 16), {"primary_color": Color("ff5a4a"), "secondary_color": Color("7a140c"), "intensity": 1.6, "speed": 2.0})
+		_across_mark.add_child(ring)
+		_across_mark.move_child(ring, 0)
 		add_child(_across_mark)
 	var target: Control = _slots[1 - p][Rules.across(s)]
 	_across_mark.position = target.position - Vector2(8, 8)
@@ -1913,6 +2595,7 @@ func _build_banner() -> void:
 
 ## Darkens the table and shows whose turn it is for a moment.
 func _show_banner(text: String) -> void:
+	Sfx.play("turn_start", -3.0)
 	_banner_label.text = text
 	_banner.visible = true
 	_banner.modulate.a = 0.0
@@ -1934,7 +2617,7 @@ func _speed_mult() -> float:
 ## Pause that stretches on the computer's turns, per the Computer turn speed setting.
 func _wait(t: float) -> void:
 	var m := _speed_mult() if (vs_ai and current == 1) else 1.0
-	await get_tree().create_timer(t * m).timeout
+	await get_tree().create_timer(t * m, false).timeout
 
 
 func _load_settings() -> void:

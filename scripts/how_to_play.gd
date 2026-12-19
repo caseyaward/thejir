@@ -69,10 +69,15 @@ func _ready() -> void:
 	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_visual)
 
-	_prev = _button("◀  Previous", Vector2(1560, 1290), Vector2(320, 90))
+	_prev = _button("Previous", Vector2(1560, 1290), Vector2(320, 90))
+	_prev.icon = preload("res://assets/menu/arrow_left.png")
+	_prev.add_theme_constant_override("icon_max_width", 36)
 	_prev.pressed.connect(func(): _show(_page - 1))
 	add_child(_prev)
-	_next = _button("Next  ▶", Vector2(2240, 1290), Vector2(320, 90))
+	_next = _button("Next", Vector2(2240, 1290), Vector2(320, 90))
+	_next.icon = preload("res://assets/menu/arrow_right.png")
+	_next.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_next.add_theme_constant_override("icon_max_width", 36)
 	_next.pressed.connect(func(): _show(_page + 1))
 	add_child(_next)
 	_dots = HBoxContainer.new()
@@ -112,7 +117,9 @@ func _show(i: int) -> void:
 	_text.text = pg["text"]
 	_text.scroll_to_line(0)
 	_prev.disabled = _page == 0
-	_next.text = "Next  ▶" if _page < _pages.size() - 1 else "Done"
+	var last := _page >= _pages.size() - 1
+	_next.text = "Done" if last else "Next"
+	_next.icon = null if last else preload("res://assets/menu/arrow_right.png")
 	for k in _dots.get_child_count():
 		(_dots.get_child(k) as Button).modulate = GOLD if k == _page else Color(1, 1, 1, 0.5)
 	for ch in _visual.get_children():
