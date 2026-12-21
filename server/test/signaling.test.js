@@ -96,6 +96,24 @@ test("unknown message types are dropped and oversized ones disconnect", async ()
   assert.equal(await host.closed, 1008);
 });
 
+test("relays a match past the introduction's message limit", async () => {
+  const { host, join } = await pair();
+  join.send({ type: "relay" });
+  assert.equal((await host.next()).type, "relay");
+  host.send({ type: "relay" });
+  assert.equal((await join.next()).type, "relay");
+  host.send({ type: "check" });        // the joiner is here, so this gets no answer
+  for (let n = 0; n < 300; n++) {
+    const [from, to] = n % 2 ? [host, join] : [join, host];
+    const move = { type: "game", m: { t: "act", n } };
+    from.send(move);
+    assert.deepEqual(await to.next(), move);
+  }
+  join.ws.close();
+  assert.equal((await host.next()).type, "peer_left");
+  host.ws.close();
+});
+
 test("only the game's own sites may connect from a browser", async () => {
   const evil = connect("/host", { origin: "https://evil-itch.io" });
   assert.match((await evil.failed).message, /403/);
