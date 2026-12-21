@@ -1,12 +1,17 @@
 // Thejir code server: hands the host a 4-digit code, pairs the joiner who enters
-// it, and relays the WebRTC offer/answer/ICE. No game traffic passes through here.
+// it, and relays the WebRTC offer/answer/ICE. When two games can't reach each other
+// directly (common on mobile data), it also relays the match itself.
 import { DurableObject } from "cloudflare:workers";
 
 const ROOM_LIFETIME_MS = 10 * 60 * 1000;
 const MAX_MESSAGE_CHARS = 16 * 1024;
 const MAX_MESSAGES_PER_SOCKET = 200;
+// Once a pair plays through the server: about 40 messages a match, plus "check"s.
+const MAX_RELAY_MESSAGES = 10000;
+// Games ping every 25 s, but a browser may slow a hidden tab's timers to one a minute.
+const SILENT_MS = 100 * 1000;
 const CODE_ATTEMPTS = 12;
-const RELAYED = new Set(["offer", "answer", "ice"]);
+const RELAYED = new Set(["offer", "answer", "ice", "relay", "game"]);
 
 // Browsers always send Origin. Desktop builds send none, so a missing one is allowed.
 function originAllowed(origin) {
@@ -92,7 +97,7 @@ export class Room extends DurableObject {
 
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [role]);
-    server.serializeAttachment({ role, count: 0 });
+    server.serializeAttachment({ role, count: 0, since: Date.now() });
 
     if (role === "host") {
       server.send(JSON.stringify({ type: "hosted", code: url.searchParams.get("code") }));
@@ -108,23 +113,37 @@ export class Room extends DurableObject {
   webSocketMessage(ws, message) {
     const state = ws.deserializeAttachment();
     state.count++;
+    let type;
+    if (typeof message === "string" && message.length <= MAX_MESSAGE_CHARS) {
+      try {
+        type = JSON.parse(message)?.type;
+      } catch {}
+    }
+    if (type === "relay") state.relay = true;
     ws.serializeAttachment(state);
     if (
       typeof message !== "string" ||
       message.length > MAX_MESSAGE_CHARS ||
-      state.count > MAX_MESSAGES_PER_SOCKET
+      state.count > (state.relay ? MAX_RELAY_MESSAGES : MAX_MESSAGES_PER_SOCKET)
     ) {
       ws.close(1008, "limit");
       this.left(state.role);
       return;
     }
-    let type;
-    try {
-      type = JSON.parse(message)?.type;
-    } catch {
-      return;
-    }
-    if (RELAYED.has(type)) this.peer(state.role === "host" ? "join" : "host")?.send(message);
+    const other = this.peer(state.role === "host" ? "join" : "host");
+    if (RELAYED.has(type)) other?.send(message);
+    else if (type === "check") this.check(ws, other);
+  }
+
+  // A phone that loses its signal never says goodbye. The player still here asks now and
+  // then whether the other one has gone quiet.
+  check(ws, other) {
+    const heard = other
+      ? Math.max(this.ctx.getWebSocketAutoResponseTimestamp(other)?.getTime() ?? 0, other.deserializeAttachment().since)
+      : 0;
+    if (Date.now() - heard < SILENT_MS) return;
+    ws.send(JSON.stringify({ type: "peer_left" }));
+    other?.close(4000, "silent");
   }
 
   async webSocketClose(ws) {
@@ -145,6 +164,11 @@ export class Room extends DurableObject {
   }
 
   async alarm() {
+    // A pair playing through the server keeps its room for as long as both stay.
+    if (this.peer("host")?.deserializeAttachment().relay && this.peer("join")) {
+      await this.ctx.storage.setAlarm(Date.now() + ROOM_LIFETIME_MS);
+      return;
+    }
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.readyState !== WebSocket.OPEN) continue;
       ws.send(JSON.stringify({ type: "error", reason: "expired" }));
