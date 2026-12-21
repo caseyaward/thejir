@@ -1,4 +1,5 @@
 // Runs the Worker in Cloudflare's local runtime and plays both sides.
+// Set SERVER_URL=wss://... to run the same tests against a deployed server.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import WebSocket from "ws";
@@ -6,6 +7,10 @@ import { unstable_startWorker } from "wrangler";
 
 let worker, base;
 before(async () => {
+  if (process.env.SERVER_URL) {
+    base = process.env.SERVER_URL.replace(/\/$/, "");
+    return;
+  }
   worker = await unstable_startWorker({ config: "wrangler.jsonc", dev: { server: { port: 0 }, inspector: false } });
   base = (await worker.url).href.replace(/^http/, "ws").replace(/\/$/, "");
 });

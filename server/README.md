@@ -3,6 +3,8 @@
 A small Cloudflare Worker that introduces two players so their games can connect
 directly over WebRTC. No game traffic goes through it. It fits the Workers Free plan.
 
+Live at `wss://thejir-signaling.thejir.workers.dev`.
+
 ## Protocol
 
 JSON over a WebSocket. Send the plain text `ping` to get `pong`.
@@ -27,4 +29,5 @@ list is in `originAllowed` in `src/index.js`.
 
     npm install
     npm test          # runs the Worker locally and plays both sides
+    SERVER_URL=wss://thejir-signaling.thejir.workers.dev npm test   # tests the live server
     npm run deploy
